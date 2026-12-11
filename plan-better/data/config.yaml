@@ -1,0 +1,8 @@
+# Configuració global del món (dades compartides per tots els estudis)
+plan_start: "2027-01-31"        # punt de partida (LLEGEIX-ME.txt)
+resource_buffer_min: 10         # R07: marge de preparació posterior per recurs
+transfer_min:                   # R08
+  same_building: 5
+  different_building: 15
+grid_min: 5                     # granularitat de les cites
+simulated_now: "2027-01-31T00:00"

@@ -1,0 +1,73 @@
+# Protocol NEURO-RUTA 02 v2.1 (fictici, dades sintètiques)
+# El protocol és una ENTRADA del sistema: afegir un estudi = afegir una carpeta com aquesta.
+# Els fitxers visites.csv, activitats.csv i schedule_of_activities.csv defineixen finestres, durades i SoA.
+# Aquest fitxer defineix les regles que els CSV no poden expressar.
+id: NEURO-RUTA-02
+version: "2.1"
+title: "Assaig antiamiloide fictici (24 setmanes)"
+anchor_activity: [B, A09]       # D0 = dia real de l'activitat A09 de la visita B
+
+# Activitats opcionals (O al SoA): s'activen només si el participant compleix les condicions
+activation:
+  A07:
+    all_of: {accepta_tau: "YES", elegible_tau: "YES"}
+
+# Propietats per activitat que no són al CSV
+activity_rules:
+  A04: {rest_after_min: 15}              # R08 descans posterior
+  A03: {report: {days_after: 2, at: "08:00"}}   # R09 informe analític 08:00 D+2
+  A05: {report: {days_after: 1, at: "08:00"}}   # R09 informe RM 08:00 D+1
+  A06: {report: {days_after: 1, at: "08:00"}}   # R09 informe PET amiloide 08:00 D+1
+
+# Regles de tipus "dura" entre activitats d'una mateixa visita (només s'apliquen si totes dues hi són)
+visit_rules:
+  default:
+    before:                 # [a, b]: b comença quan a ha acabat
+      - [A03, A02]          # R03
+      - [A02, A08]          # R03/R05
+      - [A08, A09]          # R05
+    last: A10               # R03: A10 últim; R12: tanca la visita
+  S:
+    first: A01              # R01: consentiment abans de la resta
+    needs_report:           # R04: A08 després dels informes
+      A08: [A03, A05, A06]
+    different_days: [[A06, A07]]   # R06
+  B:
+    fixed_day: {A09: D0}    # R02: l'administració és exactament D0
+  W8:
+    needs_report: {A08: [A05]}     # R05: informe RM abans d'A08
+  W16:
+    needs_report: {A08: [A05]}
+
+# Ordre en què el planificador intenta col·locar les activitats (respectant les precedències)
+scheduling_order: [A01, A03, A05, A06, A07, A04, A02, A08, A09, A10]
+
+# Plantilles de captura per visita i servei (mòdul "Visita")
+capture:
+  Neurologia:
+    A02: [situació clínica, revisió d'esdeveniments adversos (AE) actius, medicació concomitant, resultats, observacions]
+    A08: [resultats revisats, elegibilitat / autorització simulada, observacions]
+    A10: [resum de la visita, tasques pendents, següent visita]
+    A01: [consentiment signat i data, versió del document]
+  Infermeria:
+    A03: [constants vitals, hora d'extracció, incidències]
+    A09: [hora d'inici i fi, observació, incidències]
+  Neuropsicologia:
+    A04: [puntuacions, observacions, descans realitzat]
+  Imatge:
+    A05: [data de la prova, incidències, informe (data i hora de disponibilitat)]
+    A06: [data de la prova, incidències, informe (data i hora de disponibilitat)]
+    A07: [data de la prova, incidències]
+
+# FAQ per al portal del participant. Text de demostració: l'ha de validar el promotor i el comitè ètic.
+faq:
+  A01: "El consentiment informat és la conversa on l'equip us explica l'estudi i podeu preguntar els dubtes abans de començar. Podeu retirar-lo en qualsevol moment."
+  A02: "Visita amb el neuròleg o la neuròloga: revisem com us trobeu, els medicaments que preneu i qualsevol molèstia que hàgiu notat."
+  A03: "Es mesuren les constants (tensió, pols, temperatura...) i es fa una extracció de sang. Els resultats no estan disponibles el mateix dia."
+  A04: "Proves de memòria i atenció amb un neuropsicòleg o neuropsicòloga. Poden ser llargues; hi ha un descans després."
+  A05: "La ressonància magnètica fa imatges del cervell sense radiació. Cal estar quiet durant la prova i retirar objectes metàl·lics."
+  A06: "El PET amiloide és una prova d'imatge que requereix un traçador. L'equip us donarà les instruccions concretes."
+  A07: "El PET tau és una prova d'imatge opcional. Només es fa si l'heu acceptat i complíeu els criteris."
+  A08: "Revisió dels resultats per comprovar que podeu continuar l'estudi. És una validació simulada en aquest exercici."
+  A09: "Administració i observació simulades; la durada és d'unes dues hores. No es descriu cap dosi ni pauta real."
+  A10: "Tancament de la visita: l'equip revisa què s'ha fet i us diu quan és la propera cita."
