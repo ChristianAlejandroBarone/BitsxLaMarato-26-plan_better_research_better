@@ -9,7 +9,7 @@ from .incidents import Alternative, IncidentResult, apply_alternative, run_scena
 from .models import Appointment
 from .planner_cpsat import plan_participant_cpsat
 from .storage import load_or_init_state, reset_to_baseline, save_state
-from .timeutil import DAY, abs_dt, d2o, fmt_date, fmt_hm, hm2m, iso_wd
+from .timeutil import DAY, abs_dt, d2o, fmt_date, fmt_hm, hm2m, iso_wd, o2d
 from .validator import Violation, validate_all
 from .world import World
 
@@ -262,6 +262,425 @@ class PlanBetterService:
             "visits_summary": visits_summary,
             "clinical_rows": clinical_rows,
         }
+
+    # ==========================================================================
+    # CONTINUIDAD CLÍNICA (E12) Y PLANTILLAS DINÁMICAS DESDE PROTOCOL.YAML
+    # ==========================================================================
+    def get_visit_capture_template(self, pid: str, visit_id: str, service: Optional[str] = None) -> Dict[str, Any]:
+        """
+        Genera la plantilla estructurada de recogida de datos a partir de `protocol.yaml`
+        para la visita y servicio indicados, recuperando AE/CONMED activos (E12).
+        """
+        p_obj = self.world.participants[pid]
+        proto = self.world.protocols[p_obj.study]
+        visit_appts = [a for a in self.world.active(pid) if a.visit == visit_id]
+
+        capture_cfg = getattr(proto, "capture", {}) or {}
+        if not capture_cfg and isinstance(getattr(proto, "raw", None), dict):
+            capture_cfg = proto.raw.get("capture", {})
+
+        templates_by_service: Dict[str, List[dict]] = {}
+        for srv_name, acts_dict in capture_cfg.items():
+            if service and srv_name != service:
+                continue
+            for act_id, fields in acts_dict.items():
+                matching_aps = [a for a in visit_appts if a.act == act_id]
+                if not matching_aps:
+                    continue
+                act_obj = proto.activities[act_id]
+                templates_by_service.setdefault(srv_name, []).append(
+                    {
+                        "activity_id": act_id,
+                        "activity_name": act_obj.name,
+                        "appt_id": matching_aps[0].id,
+                        "status": matching_aps[0].status,
+                        "fields": list(fields),
+                    }
+                )
+
+        # Escenario E12: separar AE/CONMED activos (pendientes de revisión) de los cerrados (historial)
+        all_records = [r for r in self.world.clinical if r.get("participant_id") == pid]
+        active_items = [
+            r for r in all_records if str(r.get("estat", "")).upper() in ("ACTIU", "VIGENT", "ACTIVO")
+        ]
+        closed_history = [
+            r for r in all_records if str(r.get("estat", "")).upper() not in ("ACTIU", "VIGENT", "ACTIVO")
+        ]
+
+        return {
+            "participant_id": pid,
+            "study_id": proto.id,
+            "visit_id": visit_id,
+            "templates_by_service": templates_by_service,
+            "active_clinical_items": active_items,
+            "closed_clinical_history": closed_history,
+        }
+
+    def update_clinical_record_status(
+            self,
+            res_id: str,
+            pid: str,
+            record_id: str,
+            new_status: str,
+            review_note: str = "",
+    ) -> bool:
+        """
+        Permite al profesional cerrar ('TANCAT') o mantener activo ('ACTIU') un evento adverso
+        o medicación arrastrada de visitas previas (E12).
+        """
+        res_obj = self.world.resources.get(res_id)
+        actor = res_obj.name if res_obj else res_id
+        updated = False
+        for row in self.world.clinical:
+            if row.get("participant_id") == pid and row.get("record_id") == record_id:
+                row["estat"] = new_status.upper()
+                if review_note:
+                    row["valor_sintetic"] = f"{row.get('valor_sintetic', '')} | Rev ({actor}): {review_note}"
+                updated = True
+                break
+        if updated:
+            self.log_event(
+                "Profesional",
+                actor,
+                "Revisión Continuidad Clínica (E12)",
+                f"{pid} · Registro {record_id} -> {new_status.upper()}",
+            )
+        return updated
+
+    def submit_structured_visit_capture(
+            self,
+            res_id: str,
+            pid: str,
+            visit_id: str,
+            activity_id: str,
+            captured_fields: Dict[str, str],
+            new_ae_description: str = "",
+    ) -> dict:
+        """Guarda los campos capturados según la plantilla del protocolo y crea nuevo AE activo si aplica."""
+        res_obj = self.world.resources[res_id]
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+        rec_id = f"REC-{len(self.world.clinical) + 1:03d}"
+
+        formatted_vals = "; ".join(f"{k}: {v}" for k, v in captured_fields.items() if str(v).strip())
+        entry = {
+            "participant_id": pid,
+            "visit_id": visit_id,
+            "tipus": f"CAPTURE_{activity_id}",
+            "record_id": rec_id,
+            "valor_sintetic": formatted_vals or "Validado sin observaciones adicionales",
+            "estat": "REGISTRAT",
+            "autor": res_obj.name,
+            "fecha": now_str,
+        }
+        self.world.clinical.append(entry)
+
+        if new_ae_description.strip():
+            ae_id = f"AE-{sum(1 for r in self.world.clinical if r.get('tipus') == 'AE') + 1:02d}"
+            self.world.clinical.append(
+                {
+                    "participant_id": pid,
+                    "visit_id": visit_id,
+                    "tipus": "AE",
+                    "record_id": ae_id,
+                    "valor_sintetic": new_ae_description.strip(),
+                    "estat": "ACTIU",
+                    "autor": res_obj.name,
+                    "fecha": now_str,
+                }
+            )
+
+        self.log_event(
+            "Profesional",
+            res_obj.name,
+            "Plantilla Visita Validada",
+            f"{pid} ({visit_id}/{activity_id}) -> {rec_id}",
+        )
+        return entry
+
+    # ==========================================================================
+    # ACTIVACIÓN / REVOCACIÓN DINÁMICA DE PRUEBAS OPCIONALES (R06)
+    # ==========================================================================
+    def set_participant_optional_trial_status(
+            self,
+            actor_role: str,
+            actor_name: str,
+            pid: str,
+            accepta_tau: bool,
+            elegible_tau: bool,
+    ) -> Dict[str, Any]:
+        """
+        Actualiza explícitamente la aceptación/elegibilidad del subestudio opcional (ej. PET Tau A07)
+        y replanifica o cancela automáticamente las citas opcionales afectadas (Sección 02 / R06).
+        """
+        p_obj = self.world.participants[pid]
+        old_acc = p_obj.attrs.get("accepta_tau", "NO")
+        old_elg = p_obj.attrs.get("elegible_tau", "NO")
+
+        new_acc = "YES" if accepta_tau else "NO"
+        new_elg = "YES" if elegible_tau else "NO"
+        p_obj.attrs["accepta_tau"] = new_acc
+        p_obj.attrs["elegible_tau"] = new_elg
+
+        proto = self.world.protocols[p_obj.study]
+        optional_acts = set(getattr(proto, "activation", {}).keys())
+        if not optional_acts and isinstance(getattr(proto, "raw", None), dict):
+            optional_acts = set(proto.raw.get("activation", {}).keys())
+
+        cancelled_ids: List[str] = []
+        scheduled_new = False
+
+        if not (accepta_tau and elegible_tau):
+            # Cancelar citas opcionales futuras si se revoca aceptación o no es elegible
+            for ap in list(self.world.active(pid)):
+                if ap.act in optional_acts and ap.status != "COMPLETED":
+                    self.world.cancel(ap.id, note="Revocación o no elegibilidad subestudio opcional")
+                    cancelled_ids.append(ap.id)
+        else:
+            # Si ahora acepta y es elegible, planificar las actividades opcionales que falten
+            existing_pairs = {(a.visit, a.act) for a in self.world.active(pid)}
+            missing_optional = False
+            for v in proto.visits:
+                for act_id in optional_acts:
+                    if v.soa.get(act_id) == "O" and (v.id, act_id) not in existing_pairs:
+                        missing_optional = True
+            if missing_optional:
+                fixed = {
+                    (a.visit, a.act): a
+                    for a in self.world.active(pid)
+                    if a.status in ("COMPLETED", "CONFIRMED", "PROPOSED")
+                }
+                res_plan = plan_participant_cpsat(
+                    self.world,
+                    pid,
+                    strategy="compact",
+                    d0_order="pref",
+                    fixed=fixed,
+                    not_before=self.world.now,
+                )
+                scheduled_new = res_plan.ok
+
+        detail = (
+            f"{pid}: accepta_tau {old_acc}->{new_acc}, elegible_tau {old_elg}->{new_elg}. "
+            f"Canceladas: {cancelled_ids or 'ninguna'}. Nuevas planificadas: {'Sí' if scheduled_new else 'No'}."
+        )
+        self.log_event(actor_role, actor_name, "Cambio Estado Subestudio Opcional", detail)
+        if cancelled_ids or scheduled_new:
+            self.patient_notices[
+                pid] = f"ℹ️ Se ha actualizado tu participación en el subestudio opcional ({new_acc}/{new_elg}). Revisa tu agenda."
+            self.push_notification("PID", pid, "Actualización subestudio opcional", detail, level="info")
+
+        return {
+            "pid": pid,
+            "accepta_tau": new_acc,
+            "elegible_tau": new_elg,
+            "cancelled_appts": cancelled_ids,
+            "scheduled_new": scheduled_new,
+        }
+
+    # ==========================================================================
+    # GOBERNANZA DE SECCIÓN Y ALERTA DE CALENDARIO DESACTUALIZADO (E07 / E08)
+    # ==========================================================================
+    def check_section_calendar_freshness(self, min_horizon_days: int = 30) -> List[dict]:
+        """
+        Escenario E08: detecta qué secciones/recursos no tienen disponibilidad cargada
+        más allá de `min_horizon_days` desde `world.now`.
+        """
+        now_day = self.world.now // DAY
+        target_day = now_day + min_horizon_days
+        res_services = self.get_resource_services()
+
+        service_max_day: Dict[str, int] = {srv: now_day for srv in self.get_all_services()}
+        for rid, intervals in self.world.cal.free.items():
+            srv = res_services.get(rid, "General")
+            for _, end_min in intervals:
+                end_day = end_min // DAY
+                if end_day > service_max_day.get(srv, now_day):
+                    service_max_day[srv] = end_day
+
+        statuses: List[dict] = []
+        for srv, max_d in sorted(service_max_day.items()):
+            days_covered = max(0, max_d - now_day)
+            is_outdated = max_d < target_day
+            statuses.append(
+                {
+                    "servicio": srv,
+                    "cubierto_hasta": fmt_date(max_d * DAY),
+                    "dias_horizonte": days_covered,
+                    "estado": "DESACTUALIZADO" if is_outdated else "AL DÍA",
+                    "requiere_alerta": is_outdated,
+                }
+            )
+        return statuses
+
+    def send_section_calendar_reminder(self, service_name: str, escalate_to_coord: bool = False) -> str:
+        """Registra recordatorio al Responsable de Sección o lo escala a Coordinación (E08)."""
+        action = "Escalado Calendario Desactualizado (E08)" if escalate_to_coord else "Recordatorio Actualización Calendario (E08)"
+        detail = (
+            f"La sección {service_name} no ha publicado franjas FREE para el próximo mes. "
+            f"{'Escalado a Coordinación para intervención.' if escalate_to_coord else 'Recordatorio enviado al responsable.'}"
+        )
+        self.log_event("Coordinación", "Monitor Gobernanza", action, detail)
+        if escalate_to_coord:
+            req_id = f"GOV-{len(self.requests) + 1:03d}"
+            self.requests.insert(
+                0,
+                {
+                    "id": req_id,
+                    "tipo": "ALERTA GOBERNANZA: CALENDARIO DESACTUALIZADO (E08)",
+                    "status": "PENDIENTE",
+                    "created_at": datetime.now().strftime("%H:%M"),
+                    "pid": "",
+                    "appt_id": "",
+                    "detalle": detail,
+                    "scenario": {
+                        "scenario_id": req_id,
+                        "type": "INFO_ONLY",
+                        "target_id": service_name,
+                        "trigger_at": f"{fmt_date(self.world.now)}T{fmt_hm(self.world.now)}",
+                        "accio": detail,
+                    },
+                },
+            )
+            return req_id
+        return ""
+
+    def modify_resource_future_availability(
+            self,
+            service_name: str,
+            res_id: str,
+            target_date: date,
+            new_start_hm: str,
+            new_end_hm: str,
+    ) -> Dict[str, Any]:
+        """
+        Escenario E07: un responsable de sección recorta o modifica la franja futura de un recurso
+        y detecta automáticamente si afecta a citas propuestas o confirmadas sin confirmar conflictos.
+        """
+        res_obj = self.world.resources[res_id]
+        day_ord = d2o(target_date)
+        day_start = day_ord * DAY
+        day_end = (day_ord + 1) * DAY
+        new_s = abs_dt(target_date, new_start_hm)
+        new_e = abs_dt(target_date, new_end_hm)
+
+        # Sustituir franjas FREE de ese día para el recurso por la nueva ventana
+        existing_free = self.world.cal.free.get(res_id, [])
+        filtered = [iv for iv in existing_free if iv[1] <= day_start or iv[0] >= day_end]
+        if new_e > new_s:
+            filtered.append((new_s, new_e))
+        filtered.sort()
+        self.world.cal.free[res_id] = filtered
+
+        # Detectar citas que quedan fuera de la nueva disponibilidad
+        affected_appts = [
+            ap
+            for ap in self.world.appts.values()
+            if ap.status != "CANCELLED"
+               and res_id in ap.res
+               and ap.day == day_ord
+               and (ap.start < new_s or ap.end > new_e)
+        ]
+
+        detail = (
+            f"Sección {service_name} modificó disponibilidad de {res_obj.name} ({res_id}) "
+            f"el {target_date.isoformat()} a [{new_start_hm}-{new_end_hm}]. "
+            f"Citas en conflicto detectadas: {len(affected_appts)}."
+        )
+        self.log_event("Responsable Sección", service_name, "Modificación Disponibilidad Futura (E07)", detail)
+
+        req_id = None
+        if affected_appts:
+            req_id = f"SEC-MOD-{len(self.requests) + 1:03d}"
+            c_ids = ", ".join(f"{a.id} ({a.pid})" for a in affected_appts)
+            self.requests.insert(
+                0,
+                {
+                    "id": req_id,
+                    "tipo": "CONFLICTO POR CAMBIO DE DISPONIBILIDAD (E07)",
+                    "status": "PENDIENTE",
+                    "created_at": datetime.now().strftime("%H:%M"),
+                    "pid": affected_appts[0].pid,
+                    "appt_id": affected_appts[0].id,
+                    "detalle": f"{detail} Citas afectadas: {c_ids}.",
+                    "scenario": {
+                        "scenario_id": req_id,
+                        "type": "CANCEL_APPOINTMENT",
+                        "target_id": affected_appts[0].pid,
+                        "reference": affected_appts[0].id,
+                        "trigger_at": f"{fmt_date(self.world.now)}T{fmt_hm(self.world.now)}",
+                        "accio": detail,
+                    },
+                },
+            )
+
+        return {
+            "res_id": res_id,
+            "date": target_date.isoformat(),
+            "new_window": f"{new_start_hm}-{new_end_hm}",
+            "has_conflict": bool(affected_appts),
+            "affected_appts": affected_appts,
+            "req_id": req_id,
+        }
+
+    # ==========================================================================
+    # RANKING MULTI-CRITERIO (P01) Y TRASLADOS EDIFICIO A/B (R08)
+    # ==========================================================================
+    def rank_alternatives_by_priority(
+            self,
+            incident_result: IncidentResult,
+            priority: str = "min_days",
+    ) -> List[Dict[str, Any]]:
+        """
+        Evalúa y ordena las alternativas según el criterio elegido por Coordinación (Regla P01)
+        y calcula el tiempo total de traslado entre Edificio A y Edificio B (Regla R08).
+        `priority`: 'min_days' | 'earliest' | 'least_disruption'
+        """
+        ranked: List[Dict[str, Any]] = []
+        for alt in incident_result.alternatives:
+            m = alt.metrics
+            # Calcular minutos de traslado entre edificios (5 min mismo edificio, 15 min A<->B)
+            transfer_min = 0
+            if alt.world is not None:
+                by_pid_day: Dict[Tuple[str, int], List[Appointment]] = {}
+                for ap in alt.world.appts.values():
+                    if ap.status != "CANCELLED":
+                        by_pid_day.setdefault((ap.pid, ap.day), []).append(ap)
+                for ap_list in by_pid_day.values():
+                    ap_list.sort(key=lambda x: x.start)
+                    for prev_ap, next_ap in zip(ap_list, ap_list[1:]):
+                        b1 = alt.world.protocols[prev_ap.study].activities[prev_ap.act].building
+                        b2 = alt.world.protocols[next_ap.study].activities[next_ap.act].building
+                        transfer_min += 5 if b1 == b2 else 15
+
+            m["transfer_min_after"] = transfer_min
+
+            if not alt.feasible:
+                score = (1, 999999)
+            elif priority == "earliest":
+                score = (0, m.get("max_delay_days", 0), m.get("appointments_changed", 0))
+            elif priority == "least_disruption":
+                score = (
+                    0,
+                    m.get("other_participants_changed", 0),
+                    m.get("confirmed_affected", 0),
+                    m.get("appointments_changed", 0),
+                )
+            else:  # 'min_days' (por defecto)
+                score = (
+                    0,
+                    m.get("days_after", 0),
+                    m.get("wait_min_after", 0) + transfer_min,
+                    m.get("max_delay_days", 0),
+                )
+
+            ranked.append({"alternative": alt, "score": score, "transfer_min": transfer_min, "recommended": False})
+
+        ranked.sort(key=lambda item: item["score"])
+        for item in ranked:
+            if item["alternative"].feasible:
+                item["recommended"] = True
+                break
+        return ranked
 
     # ==========================================================================
     # ACCIONES DE NEGOCIO: PARTICIPANTE
