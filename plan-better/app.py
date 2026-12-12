@@ -9,9 +9,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from planbetter.workflow import DAYS_ES, PlanBetterService
-from planbetter.timeutil import DAY, fmt_date, fmt_hm
-
+from planbetter.workflow import PlanBetterService, DAYS_ES, PlanBetterService
+from planbetter.timeutil import fmt_date, fmt_hm, hm2m, iso_wd, DAY
 st.set_page_config(page_title="Plan Better - Unitat de Memòria", layout="wide")
 
 # ==============================================================================
@@ -23,6 +22,19 @@ if "svc" not in st.session_state:
 svc: PlanBetterService = st.session_state.svc
 w = svc.world
 
+
+def sync_completed_via_backend():
+    """Sincroniza citas pasadas a COMPLETED delegando en svc si existe el método o sobre svc.world."""
+    if hasattr(svc, "sync_completed_appointments"):
+        svc.sync_completed_appointments()
+    else:
+        for ap in w.appts.values():
+            if ap.status in ("CONFIRMED", "PROPOSED") and ap.end <= w.now:
+                ap.status = "COMPLETED"
+
+
+sync_completed_via_backend()
+
 # ==============================================================================
 # 2. SELECTOR DE ROL, RELOJ SIMULADO Y VISIBILIDAD (RBAC)
 # ==============================================================================
@@ -32,10 +44,18 @@ st.sidebar.caption("Unitat de Memòria · Sant Pau")
 st.sidebar.markdown(f"🕒 **Fecha simulada:** `{fmt_date(w.now)} {fmt_hm(w.now)}`")
 c_clk1, c_clk2 = st.sidebar.columns(2)
 if c_clk1.button("⏩ +2 días", use_container_width=True):
-    svc.advance_time(2 * DAY)
+    if hasattr(svc, "advance_time"):
+        svc.advance_time(2 * DAY)
+    else:
+        w.now += 2 * DAY
+        sync_completed_via_backend()
     st.rerun()
 if c_clk2.button("⏩ +7 días", use_container_width=True):
-    svc.advance_time(7 * DAY)
+    if hasattr(svc, "advance_time"):
+        svc.advance_time(7 * DAY)
+    else:
+        w.now += 7 * DAY
+        sync_completed_via_backend()
     st.rerun()
 
 pending_count = svc.get_pending_requests_count()
@@ -79,8 +99,8 @@ if st.sidebar.button("🔄 Resetear Demo a Estado Inicial", use_container_width=
     st.rerun()
 
 
-def render_incident_result(res, source_request_id: str = None, state_key_to_clear: str = "sim_panel_res"):
-    """Renderiza el resultado de evaluación del motor y confirma cambios vía svc."""
+def render_incident_result(res, source_request_id: str = None):
+    """Renderiza el resultado de evaluación del motor con comparativa de métricas y confirmación."""
     st.markdown(f"#### Diagnóstico del Motor (`{res.scenario['scenario_id']}`)")
     for n in res.notes:
         st.caption(f"• {n}")
@@ -203,7 +223,8 @@ if role == "Coordinación":
                 )
                 fig.update_yaxes(autorange="reversed")
                 st.plotly_chart(fig, use_container_width=True)
-                st.dataframe(df_view.drop(columns=["Start_DT", "End_DT", "Recursos_IDs"]), use_container_width=True)
+                cols_drop = [c for c in ["Start_DT", "End_DT", "Recursos_IDs", "raw"] if c in df_view.columns]
+                st.dataframe(df_view.drop(columns=cols_drop), use_container_width=True)
             else:
                 st.info("No hay citas que coincidan con los filtros seleccionados.")
 
@@ -265,7 +286,27 @@ if role == "Coordinación":
                     c_info.caption(f"Fecha prevista: {row['Fecha']} ({row['Inicio']}-{row['Fin']}) · Recursos: {row['Recursos']}")
 
                     if c_btn.button("❌ No asistió (Reprogramar)", key=f"noshow_{ap_id}", type="primary"):
-                        st.session_state.noshow_incident_res = svc.evaluate_noshow(ap_id)
+                        # Preparamos una copia donde esta cita vuelve a ser reprogramable a partir de w.now
+                        w_noshow = w.copy()
+                        ap_target = w_noshow.appts[ap_id]
+                        ap_target.status = "PROPOSED"
+                        # También ponemos en PROPOSED las citas futuras dependientes del participante para que el solver
+                        # pueda moverlas si la precedencia/informe lo exige (ej. consulta tras RM/PET)
+                        for other_ap in w_noshow.active(ap_target.pid):
+                            if other_ap.id != ap_id and other_ap.start >= ap_target.start and other_ap.status == "CONFIRMED":
+                                other_ap.status = "PROPOSED"
+
+                        sc_noshow = {
+                            "scenario_id": f"NOSHOW_{ap_id}",
+                            "type": "CANCEL_APPOINTMENT",
+                            "target_id": ap_target.pid,
+                            "reference": ap_id,
+                            "trigger_at": f"{fmt_date(w.now)}T{fmt_hm(w.now)}",
+                            "accio": f"Incomparecencia (No-Show) de {ap_target.pid} en {ap_id} ({row['Actividad']}). Recálculo de prueba y citas dependientes."
+                        }
+                        st.session_state.noshow_incident_res = run_scenario(w_noshow, sc_noshow)
+                        log_event("Coordinación", "Coord. Principal", "No-Show Reportado",
+                                  f"{ap_target.pid} no asistió a {ap_id} ({row['Fecha']}). Calculando alternativas.")
 
         if "noshow_incident_res" in st.session_state:
             st.divider()
@@ -351,30 +392,7 @@ elif role == "Responsable de Sección":
     with col1:
         st.subheader(f"Planificación Visual y Agenda — {selected_service}")
         if not df_sec.empty:
-            min_s = date.fromisoformat(df_sec["Fecha"].min())
-            max_s = date.fromisoformat(df_sec["Fecha"].max())
-            sec_range = st.date_input(
-                "📆 Filtrar fechas de la sección:",
-                value=(min_s, min(max_s, min_s + timedelta(days=21))),
-                min_value=min_s,
-                max_value=max_s,
-                key="sec_date_range"
-            )
-            df_sec_view = df_sec
-            if isinstance(sec_range, tuple) and len(sec_range) == 2:
-                df_sec_view = df_sec[(df_sec["Fecha"] >= sec_range[0].isoformat()) & (df_sec["Fecha"] <= sec_range[1].isoformat())]
-
-            if not df_sec_view.empty:
-                fig_sec = px.timeline(
-                    df_sec_view, x_start="Start_DT", x_end="End_DT", y="Recursos",
-                    color="Participante", hover_data=["ID", "Visita", "Actividad", "Estado"],
-                    title=f"Ocupación de Recursos y Salas ({selected_service})"
-                )
-                fig_sec.update_yaxes(autorange="reversed")
-                st.plotly_chart(fig_sec, use_container_width=True)
-                st.dataframe(df_sec_view.drop(columns=["Start_DT", "End_DT", "Recursos_IDs"]), use_container_width=True)
-            else:
-                st.info("No hay citas en el rango de fechas seleccionado.")
+            st.dataframe(df_sec.drop(columns=["Start_DT", "End_DT", "Recursos_IDs"]), use_container_width=True)
         else:
             st.info("No hay pruebas programadas en esta sección.")
 
@@ -397,211 +415,56 @@ elif role == "Responsable de Sección":
                 st.success("Bloqueo registrado correctamente. No afecta a ninguna cita programada.")
 
 # ==============================================================================
-# PANEL C: PROFESIONAL (GANTT PERSONAL + FICHA SIN TEXTOS CORTADOS)
+# PANEL C: PROFESIONAL
 # ==============================================================================
 elif role == "Profesional":
     res_obj = w.resources[selected_res_id]
     st.title(f"🩺 Panel Profesional — {res_obj.name}")
 
-    prof_notifs = svc.get_notifications_for("RES", selected_res_id)
-    prof_reqs = [r for r in svc.requests if r.get("res_id") == selected_res_id]
+    df_prof = pd.DataFrame(svc.get_visible_appointments(role, res_id=selected_res_id))
 
-    tab_prof_agenda, tab_prof_inbox = st.tabs([
-        "📅 Mi Agenda (Gantt) y Vista de Visita",
-        f"🔔 Avisos y Mis Solicitudes ({len(prof_notifs) + len(prof_reqs)})"
-    ])
-
-    with tab_prof_inbox:
-        st.subheader("Notificaciones de Cambios en tus Pacientes")
-        if not prof_notifs:
-            st.info("No tienes notificaciones recientes sobre cambios de cita.")
-        else:
-            for n in prof_notifs:
-                msg = f"**[{n['timestamp']}] {n['title']}** — {n['message']}"
-                if n["level"] == "warning":
-                    st.warning(msg)
-                elif n["level"] == "error":
-                    st.error(msg)
-                else:
-                    st.info(msg)
-
-        st.divider()
-        st.subheader("Estado de Mis Solicitudes de Reprogramación")
-        if not prof_reqs:
-            st.caption("Aún no has enviado solicitudes de cambio a Coordinación.")
-        else:
-            for r in prof_reqs:
-                badge = "🟡 PENDIENTE" if r["status"] == "PENDIENTE" else ("🟢 RESUELTA" if r["status"] == "RESUELTA" else "🔴 RECHAZADA")
-                with st.container(border=True):
-                    st.markdown(f"**[{badge}] {r['id']}** ({r['created_at']}) — {r['detalle']}")
-                    if r.get("resolucion"):
-                        st.caption(f"Respuesta Coordinación: {r['resolucion']}")
-
-    with tab_prof_agenda:
-        df_prof = pd.DataFrame(svc.get_visible_appointments(role, res_id=selected_res_id))
-
-        # --- BLOQUE 1: GANTT VISUAL DE MI AGENDA ---
-        st.subheader("📅 Mi Agenda Visual")
+    col_agenda, col_visita = st.columns([1.2, 1.8])
+    with col_agenda:
+        st.subheader("Mis Citas Asignadas")
         if df_prof.empty:
             st.info("No tienes citas asignadas actualmente.")
         else:
-            min_p = date.fromisoformat(df_prof["Fecha"].min())
-            max_p = date.fromisoformat(df_prof["Fecha"].max())
+            st.dataframe(df_prof[["Fecha", "Inicio", "Participante", "Visita", "Actividad", "Estado"]], use_container_width=True)
 
-            f_p1, f_p2 = st.columns([1.3, 2])
-            prof_range = f_p1.date_input(
-                "📆 Rango de fechas:",
-                value=(min_p, min(max_p, min_p + timedelta(days=21))),
-                min_value=min_p,
-                max_value=max_p,
-                key="prof_date_range"
-            )
-            prof_pids_filter = f_p2.multiselect(
-                "Filtrar por participante (opcional):",
-                sorted(df_prof["Participante"].unique()),
-                key="prof_pid_filter"
-            )
+            st.divider()
+            st.markdown("**Solicitar Reprogramación a Coordinación**")
+            c_id = st.selectbox("Cita a mover:", df_prof["ID"].tolist())
+            c_mot = st.text_input("Motivo:", "Imprevisto asistencia profesional")
+            if st.button("Enviar Solicitud a Coordinación"):
+                svc.request_professional_reschedule(selected_res_id, c_id, c_mot)
+                st.success("Solicitud enviada a la bandeja de Coordinación.")
 
-            df_prof_view = df_prof.copy()
-            if isinstance(prof_range, tuple) and len(prof_range) == 2:
-                df_prof_view = df_prof_view[
-                    (df_prof_view["Fecha"] >= prof_range[0].isoformat()) &
-                    (df_prof_view["Fecha"] <= prof_range[1].isoformat())
-                    ]
-            if prof_pids_filter:
-                df_prof_view = df_prof_view[df_prof_view["Participante"].isin(prof_pids_filter)]
-
-            if not df_prof_view.empty:
-                fig_prof = px.timeline(
-                    df_prof_view,
-                    x_start="Start_DT",
-                    x_end="End_DT",
-                    y="Participante",
-                    color="Actividad",
-                    hover_data=["ID", "Visita", "Actividad", "Fecha", "Inicio", "Fin", "Estado"],
-                    title=f"Citas programadas — {res_obj.name}"
-                )
-                fig_prof.update_yaxes(autorange="reversed")
-                st.plotly_chart(fig_prof, use_container_width=True)
-            else:
-                st.info("No tienes citas en el rango de fechas seleccionado.")
-
-            col_tbl, col_req_p = st.columns([1.4, 1])
-            with col_tbl:
-                with st.expander("📄 Ver listado detallado en tabla", expanded=False):
-                    st.dataframe(
-                        df_prof[["ID", "Fecha", "Inicio", "Fin", "Participante", "Visita", "Actividad", "Estado"]],
-                        use_container_width=True
-                    )
-            with col_req_p:
-                with st.expander("🔄 Solicitar Reprogramación de una Cita"):
-                    c_id = st.selectbox("Cita a mover:", df_prof["ID"].tolist())
-                    c_mot = st.text_input("Motivo:", "Imprevisto asistencia profesional")
-                    if st.button("Enviar Solicitud a Coordinación", type="primary"):
-                        svc.request_professional_reschedule(selected_res_id, c_id, c_mot)
-                        st.success("Solicitud enviada a la bandeja de Coordinación.")
-
-        st.divider()
-
-        # --- BLOQUE 2: VISTA DE VISITA Y CURSO CLÍNICO (SIN TEXTOS CORTADOS) ---
-        st.subheader("📋 Vista de Visita y Curso Clínico Estructurado")
+    with col_visita:
+        st.subheader("📋 Vista de Visita y Continuidad Clínica")
         pids_prof = sorted(df_prof["Participante"].unique()) if not df_prof.empty else sorted(w.participants.keys())
         sel_p = st.selectbox("Seleccionar Participante para revisar visita:", pids_prof)
 
         prog = svc.get_patient_protocol_progress(sel_p)
         p_obj = prog["participant"]
         proto = prog["protocol"]
+        p_appts = w.active(sel_p)
 
-        # Ficha superior sin truncamientos
-        with st.container(border=True):
-            f1, f2, f3, f4 = st.columns([1, 1.3, 1.7, 1])
-            f1.markdown(f"**Participante**\n\n### `{sel_p}`\nEstudio `{proto.id}`")
-            f2.markdown(f"**Estado Clínico**\n\n`{p_obj.status}`")
-            f3.markdown(f"**Preferencia de Visitas**\n\n{p_obj.preference}")
-            f4.markdown(f"**Acompañante**\n\n{'✅ Requerido (Sí)' if p_obj.companion else 'No requerido'}")
-
-        # Progreso del protocolo en rejilla de 4 columnas por fila (legible, sin cortes)
-        st.markdown("#### 🧭 Progreso del Protocolo (Schedule of Activities)")
-        visits_list = prog["visits_summary"]
-        for row_start in range(0, len(visits_list), 4):
-            row_items = visits_list[row_start:row_start + 4]
-            v_cols = st.columns(4)
-            for idx_col, vs in enumerate(row_items):
-                with v_cols[idx_col]:
-                    with st.container(border=True):
-                        badge = "✅" if vs["completed"] else ("🔵" if vs["total"] > 0 else "⚪")
-                        st.markdown(f"{badge} **{vs['visit_id']} · {vs['visit_name']}**")
-                        ratio = (vs["done"] / vs["total"]) if vs["total"] > 0 else 0.0
-                        st.progress(ratio)
-                        st.caption(f"{vs['done']} de {vs['total']} pruebas completadas")
+        st.markdown(f"**Recorrido Protocolo {proto.id}** (Preferencia: *{p_obj.preference}* | Acompañante: *{'Sí' if p_obj.companion else 'No'}*)")
+        v_cols = st.columns(len(prog["visits_summary"]))
+        for i, vs in enumerate(prog["visits_summary"]):
+            badge = "✅" if vs["completed"] else ("🔵" if vs["total"] > 0 else "⚪")
+            v_cols[i].metric(f"{badge} {vs['visit_id']}", f"{vs['done']}/{vs['total']} pruebas", vs["visit_name"][:15])
 
         # Antecedentes clínicos con columnas claras
         if prog["clinical_rows"]:
-            st.markdown("#### 🩺 Antecedentes y Continuidad Clínica (Registro Previo)")
-            df_clin = pd.DataFrame(prog["clinical_rows"]).rename(columns={
-                "participant_id": "Participante",
-                "visit_id": "Visita",
-                "tipus": "Tipo",
-                "record_id": "Código",
-                "valor_sintetic": "Detalle / Hallazgo",
-                "estat": "Estado"
-            })
-            st.dataframe(df_clin, use_container_width=True, hide_index=True)
+            st.markdown("**Continuidad Clínica y Revisión Previa:**")
+            st.dataframe(pd.DataFrame(prog["clinical_rows"]), use_container_width=True)
 
-        # Registro estructurado del curso clínico
-        st.markdown("#### 📝 Registro del Curso Clínico Actual")
-        with st.container(border=True):
-            st.markdown("**1. Resumen de Procedimientos Programados del Paciente**")
-            proc_cols = st.columns(3)
-            for idx, proc in enumerate(prog["procedures_detail"]):
-                icon = "✅" if proc["status"] == "COMPLETED" else ("🟢" if proc["status"] == "CONFIRMED" else "🕒")
-                proc_cols[idx % 3].markdown(
-                    f"{icon} **{proc['visit']} · {proc['activity_name']}** (`{proc['status']}`)\n\n📅 {proc['date']} · {proc['time']}"
-                )
-
-            st.divider()
-            st.markdown("**2. Revisión de Seguridad y Valoración Médica**")
-            col_f1, col_f2 = st.columns(2)
-            safety_check = col_f1.selectbox(
-                "Estado de revisión de seguridad previa (RM / PET / Analítica):",
-                [
-                    "Pendiente de revisar neuroimagen antes de siguiente dosis",
-                    "Revisado: Sin hallazgos de seguridad (Apto para continuar)",
-                    "Revisado: Hallazgo leve en seguimiento (Requiere control)"
-                ],
-                key=f"saf_{sel_p}"
-            )
-            ae_status = col_f2.selectbox(
-                "Eventos Adversos (AE) activos:",
-                [
-                    "Sin eventos adversos activos reportados",
-                    "Cefalea leve / fatiga post-infusión (En seguimiento)",
-                    "Otro evento adverso registrado (Ver observaciones)"
-                ],
-                key=f"ae_{sel_p}"
-            )
-            obs_clinica = st.text_input(
-                "Observaciones clínicas de la visita (opcional):",
-                value="Paciente estable, buena tolerancia al protocolo.",
-                key=f"obs_{sel_p}"
-            )
-
-            if st.button("💾 Validar y Guardar Curso Clínico", type="primary", key=f"save_clin_{sel_p}"):
-                saved = svc.save_structured_clinical_note(
-                    selected_res_id, sel_p, safety_check, ae_status, obs_clinica
-                )
-                st.session_state[f"last_clin_{sel_p}"] = saved
-                st.success("Curso clínico validado y guardado en formato estructurado.")
-
-        if f"last_clin_{sel_p}" in st.session_state:
-            nc = st.session_state[f"last_clin_{sel_p}"]
-            st.info(
-                f"📄 **Último Curso Clínico Validado** *(por {nc['author']} el {nc['updated_at']})*\n\n"
-                f"- **Seguridad:** {nc['safety']}\n"
-                f"- **Eventos Adversos:** {nc['ae']}\n"
-                f"- **Observaciones:** {nc['obs']}"
-            )
-
+        st.markdown("**Borrador Curso Clínico (Revisable):**")
+        edited_note = st.text_area("Editar curso clínico antes de validar:", value=prog["draft_note"], height=130)
+        if st.button("Guardar y Validar Curso Clínico"):
+            svc.save_clinical_note(selected_res_id, sel_p, edited_note)
+            st.success("Curso clínico guardado en el historial.")
 
 # ==============================================================================
 # PANEL D: PARTICIPANTE (CITAS ≤48H, MÚLTIPLES FECHAS, BANDEJA Y PREFERENCIAS)
@@ -612,8 +475,14 @@ elif role == "Participante":
     proto = w.protocols[p_obj.study]
     df_pac = pd.DataFrame(svc.get_visible_appointments(role, pid=selected_pid))
 
-    pac_notifs = svc.get_notifications_for("PID", selected_pid)
-    pac_reqs = [r for r in svc.requests if r.get("pid") == selected_pid and r["id"].startswith("PAC-")]
+    if selected_pid in svc.patient_notices:
+        notice = svc.patient_notices[selected_pid]
+        if notice.startswith("✅"):
+            st.success(notice)
+        else:
+            st.error(notice)
+
+    pending_appt_ids = svc.get_pending_appt_ids_for_patient(selected_pid)
 
     tab_pac_citas, tab_pac_inbox, tab_pac_avail = st.tabs([
         "📅 Mis Citas e Información del Estudio",
@@ -633,6 +502,7 @@ elif role == "Participante":
             else:
                 for _, row in df_pac.iterrows():
                     ap_id = row["ID"]
+                    ap_obj = row["raw"]
                     has_pending_req = ap_id in pending_appt_ids
                     can_confirm, confirm_msg = svc.can_patient_confirm(selected_pid, ap_id)
 
@@ -646,6 +516,7 @@ elif role == "Participante":
                         else:
                             c1.caption(f"Estado actual: **{row['Estado']}**")
 
+                        # Regla: Solo confirmar en los 2 días anteriores a la prueba
                         if not has_pending_req and row["Estado"] == "PROPOSED":
                             if can_confirm:
                                 if c2.button("✅ Confirmar Asistencia", key=f"conf_{ap_id}", type="primary"):
@@ -654,6 +525,7 @@ elif role == "Participante":
                             else:
                                 c2.info(f"🔒 {confirm_msg}")
 
+                        # Solicitud de cambio con múltiples opciones de fecha y franja
                         if not has_pending_req and row["Estado"] != "COMPLETED":
                             with c2.expander("🔄 Solicitar Cambio"):
                                 st.warning(
@@ -680,121 +552,16 @@ elif role == "Participante":
 
                                 motivo_pac = st.text_input("Motivo (opcional):", key=f"mot_{ap_id}")
 
-                                if st.button("Enviar Solicitud a Coordinación", key=f"send_req_{ap_id}", type="primary"):
-                                    options_list = [(d1, s1)]
-                                    if use_opt2:
-                                        options_list.append((d2, s2))
-                                    if use_opt3:
-                                        options_list.append((d3, s3))
-                                    svc.request_patient_change(selected_pid, ap_id, options_list, motivo_pac)
-                                    st.rerun()
+                            if st.button("Enviar Solicitud a Coordinación", key=f"send_req_{ap_id}", type="primary"):
+                                svc.request_patient_change(selected_pid, ap_id, pref_date, pref_slot, motivo_pac)
+                                st.rerun()
 
-        with col_faq:
-            st.subheader(f"ℹ️ Información del Estudio ({proto.id})")
-            with st.expander("¿Debo venir acompañado/a?"):
-                st.write("Sí, es necesario acudir con acompañante para las evaluaciones." if p_obj.companion else "No es obligatorio acudir con acompañante.")
-            with st.expander("¿Qué pruebas incluye este ensayo?"):
-                for act in proto.activities.values():
-                    st.write(f"• **{act.name}** ({act.dur} min): {act.note or 'Sin preparación especial.'}")
-            with st.expander("¿Cuándo puedo confirmar mi cita?"):
-                st.write("La confirmación de asistencia se habilita automáticamente 2 días (48 horas) antes de la fecha programada.")
-
-    # --- TAB 2: BANDEJA DE SOLICITUDES Y NOTIFICACIONES ---
-    with tab_pac_inbox:
-        col_n, col_s = st.columns(2)
-        with col_n:
-            st.subheader("🔔 Notificaciones de Coordinación")
-            if not pac_notifs:
-                st.info("No tienes notificaciones nuevas sobre cambios en tus citas.")
-            else:
-                for n in pac_notifs:
-                    msg = f"**[{n['timestamp']}] {n['title']}**\n\n{n['message']}"
-                    if n["level"] == "warning":
-                        st.warning(msg)
-                    elif n["level"] == "error":
-                        st.error(msg)
-                    else:
-                        st.info(msg)
-
-        with col_s:
-            st.subheader("📋 Estado de Mis Solicitudes")
-            if not pac_reqs:
-                st.info("No has realizado ninguna solicitud de cambio.")
-            else:
-                for r in pac_reqs:
-                    badge = "🟡 PENDIENTE" if r["status"] == "PENDIENTE" else ("🟢 APROBADA" if r["status"] == "RESUELTA" else "🔴 RECHAZADA")
-                    with st.container(border=True):
-                        st.markdown(f"**[{badge}] {r['id']}** — Cita `{r['appt_id']}` ({r['created_at']})")
-                        st.caption(r["detalle"])
-                        if r.get("preferencia_paciente"):
-                            st.markdown(r["preferencia_paciente"])
-                        if r.get("resolucion"):
-                            st.info(f"**Respuesta:** {r['resolucion']}")
-
-    # --- TAB 3: EDITAR DISPONIBILIDAD Y PREFERENCIAS DE VISITA ---
-    with tab_pac_avail:
-        col_av, col_pref = st.columns(2)
-
-        with col_av:
-            st.subheader("🕒 Mi Disponibilidad Semanal")
-            st.caption("Indica qué días y franja horaria puedes acudir al hospital.")
-
-            cur_avail = w.avail.get(selected_pid, {})
-            default_days = [wd for wd, slots in cur_avail.items() if slots] or [1, 2, 3, 4, 5]
-            sample_slot = next((slots[0] for slots in cur_avail.values() if slots), (480, 840))
-            def_ini = f"{sample_slot[0]//60:02d}:{sample_slot[0]%60:02d}"
-            def_fin = f"{sample_slot[1]//60:02d}:{sample_slot[1]%60:02d}"
-
-            sel_days = st.multiselect(
-                "Días de la semana disponibles:",
-                options=[1, 2, 3, 4, 5],
-                default=[d for d in default_days if d in [1, 2, 3, 4, 5]],
-                format_func=lambda d: DAYS_ES[d]
-            )
-            av_c1, av_c2 = st.columns(2)
-            av_ini = av_c1.text_input("Hora inicio (HH:MM):", value=def_ini)
-            av_fin = av_c2.text_input("Hora fin (HH:MM):", value=def_fin)
-
-            if st.button("💾 Guardar Disponibilidad Horaria", type="primary"):
-                if not sel_days:
-                    st.error("Debes seleccionar al menos un día disponible.")
-                else:
-                    conflicts = svc.update_patient_availability(selected_pid, sel_days, av_ini, av_fin)
-                    if conflicts:
-                        c_list = ", ".join(f"{a.id} ({fmt_date(a.start)})" for a in conflicts)
-                        st.warning(
-                            f"⚠️ Disponibilidad guardada. {len(conflicts)} cita(s) ({c_list}) quedan fuera de tu nuevo horario "
-                            "y se ha notificado a Coordinación para reprogramarlas."
-                        )
-                    else:
-                        st.success("✅ Disponibilidad horaria actualizada sin conflictos.")
-
-        with col_pref:
-            st.subheader("🎛️ Mis Preferencias de Organización de Visitas")
-            st.caption("Personaliza cómo prefieres que el sistema agrupe tus pruebas y visitas.")
-
-            pref_options = [
-                "Agrupar pruebas en el menor número de días (Compacta)",
-                "Priorizar la primera fecha posible (Earliest)",
-                "Evitar esperas largas entre pruebas del mismo día",
-                "Preferencia horario de primera hora (08:00 - 11:00)"
-            ]
-            cur_idx = 0
-            for idx_p, opt in enumerate(pref_options):
-                if p_obj.preference.lower() in opt.lower():
-                    cur_idx = idx_p
-                    break
-
-            new_pref = st.selectbox("Estilo de planificación preferido:", pref_options, index=cur_idx)
-            new_companion = st.checkbox("Acudiré con acompañante a las visitas", value=p_obj.companion)
-            extra_pref_note = st.text_input(
-                "Observaciones adicionales para Coordinación:",
-                value=p_obj.attrs.get("nota_preferencia", "")
-            )
-
-            if st.button("💾 Guardar Preferencias de Visita", type="primary"):
-                notified = svc.update_patient_preferences(selected_pid, new_pref, new_companion, extra_pref_note)
-                if notified:
-                    st.success("✅ Preferencias guardadas y notificadas a Coordinación para tus próximas citas.")
-                else:
-                    st.success("✅ Preferencias guardadas correctamente.")
+    with col_faq:
+        st.subheader(f"ℹ️ Información del Estudio ({proto.id})")
+        with st.expander("¿Debo venir acompañado/a?"):
+            st.write("Sí, es necesario acudir con acompañante para las evaluaciones." if p_obj.companion else "No es obligatorio acudir con acompañante.")
+        with st.expander("¿Qué pruebas incluye este ensayo?"):
+            for act in proto.activities.values():
+                st.write(f"• **{act.name}** ({act.dur} min): {act.note or 'Sin preparación especial.'}")
+        with st.expander("¿Qué ocurre si pido cambiar una cita?"):
+            st.write("Tu solicitud pasa al equipo de Coordinación. Como las pruebas siguen un orden médico estricto, mover una cita puede desplazar las siguientes visitas. Te avisaremos en cuanto esté confirmada.")
