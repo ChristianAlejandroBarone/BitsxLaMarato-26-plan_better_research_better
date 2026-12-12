@@ -6,12 +6,9 @@
   <component name="ChangeListManager">
     <list default="true" id="ed89f71d-5432-47dc-a09a-1c5939cd9df4" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.streamlit/config.toml" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/.streamlit/config.toml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/plan-better/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/app.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/plan-better/output/planbetter_state.db" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/output/planbetter_state.db" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/plan-better/planbetter/planner.py" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/planbetter/planner.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/plan-better/planbetter/timeutil.py" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/planbetter/timeutil.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/plan-better/planbetter/storage.py" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/planbetter/storage.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/plan-better/planbetter/workflow.py" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/planbetter/workflow.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -69,10 +66,14 @@
     "project.structure.last.edited": "Project",
     "project.structure.proportion": "0.15",
     "project.structure.side.proportion": "0.2",
-    "git-widget-placeholder": "feature/backend-extras",
     "settings.editor.selected.configurable": "com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable"
   }
 }]]></component>
+  <component name="RecentsManager">
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="C:\Users\polpi\OneDrive\Documentos\GitHub\BitsxLaMarato-26\plan-better" />
+    </key>
+  </component>
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
