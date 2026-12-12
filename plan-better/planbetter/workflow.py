@@ -2,17 +2,14 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
-from .incidents import IncidentResult, apply_alternative, run_scenario
-from .models import Appointment
-from .storage import load_or_init_state, reset_to_baseline, save_state
-<<<<<<< HEAD
-from .timeutil import abs_dt, fmt_date, fmt_hm, d2o
 from .saturation_forecast import analyze_capacity_risks
-=======
-from .timeutil import DAY, abs_dt, fmt_date, fmt_hm, hm2m, iso_wd
->>>>>>> feature/front
+from .incidents import Alternative, IncidentResult, apply_alternative, run_scenario
+from .models import Appointment
+from .planner_cpsat import plan_participant_cpsat
+from .storage import load_or_init_state, reset_to_baseline, save_state
+from .timeutil import DAY, abs_dt, d2o, fmt_date, fmt_hm, hm2m, iso_wd
 from .validator import Violation, validate_all
 from .world import World
 
@@ -21,7 +18,7 @@ DAYS_CA_REV = {1: "dilluns", 2: "dimarts", 3: "dimecres", 4: "dijous", 5: "diven
 
 
 class PlanBetterService:
-    """Fachada principal de lógica de negocio, RBAC, solicitudes, colisiones y persistencia."""
+    """Fachada principal de lógica de negocio, RBAC, solicitudes, colisiones, forecast y persistencia."""
 
     def __init__(self, root: str):
         self.root = root
@@ -83,7 +80,7 @@ class PlanBetterService:
         self.persist()
 
     def push_notification(
-            self, target_type: str, target_id: str, title: str, message: str, level: str = "info"
+        self, target_type: str, target_id: str, title: str, message: str, level: str = "info"
     ) -> None:
         """Registra una notificación para un Participante ('PID') o Profesional ('RES')."""
         self.user_notifs.insert(
@@ -121,8 +118,16 @@ class PlanBetterService:
         return items
 
     # ==========================================================================
-    # CONSULTAS Y REGLAS DE VISIBILIDAD (RBAC)
+    # FORECAST PROACTIVO, CONSULTAS Y REGLAS DE VISIBILIDAD (RBAC)
     # ==========================================================================
+    def get_capacity_forecast(self, horizon_days: int = 21, saturation_threshold: float = 0.85) -> dict:
+        """Devuelve riesgos proactivos de saturación de recursos y ventanas legales próximas a expirar."""
+        return analyze_capacity_risks(
+            self.world,
+            horizon_days=horizon_days,
+            saturation_threshold=saturation_threshold,
+        )
+
     def get_resource_services(self) -> Dict[str, str]:
         res_service: Dict[str, str] = {}
         for proto in self.world.protocols.values():
@@ -161,11 +166,11 @@ class PlanBetterService:
         return False, f"Confirmación disponible 2 días antes de la cita (faltan ~{days_left} días)"
 
     def get_visible_appointments(
-            self,
-            role: str,
-            service: Optional[str] = None,
-            res_id: Optional[str] = None,
-            pid: Optional[str] = None,
+        self,
+        role: str,
+        service: Optional[str] = None,
+        res_id: Optional[str] = None,
+        pid: Optional[str] = None,
     ) -> List[dict]:
         rows: List[dict] = []
         for ap in self.world.appts.values():
@@ -272,11 +277,11 @@ class PlanBetterService:
         self.log_event("Participante", pid, "Cita Confirmada", f"Cita {appt_id}")
 
     def request_patient_change(
-            self,
-            pid: str,
-            appt_id: str,
-            preferred_options: List[Tuple[date, str]],
-            reason: str = "",
+        self,
+        pid: str,
+        appt_id: str,
+        preferred_options: List[Tuple[date, str]],
+        reason: str = "",
     ) -> str:
         """Registra una solicitud de cambio con múltiples opciones de fecha y franja."""
         ap = self.world.appts[appt_id]
@@ -291,6 +296,9 @@ class PlanBetterService:
             for i, (d, slot) in enumerate(preferred_options)
         ]
         pref_str = "\n".join(pref_lines)
+
+        first_day = d2o(preferred_options[0][0]) if preferred_options else None
+        first_slot = preferred_options[0][1] if preferred_options else None
 
         self.requests.insert(
             0,
@@ -311,6 +319,8 @@ class PlanBetterService:
                     "type": "CANCEL_APPOINTMENT",
                     "target_id": pid,
                     "reference": appt_id,
+                    "preferred_day": first_day,
+                    "preferred_slot": first_slot,
                     "trigger_at": f"{fmt_date(self.world.now)}T{fmt_hm(self.world.now)}",
                     "accio": f"Cambio solicitado por {pid} ({len(preferred_options)} opciones)",
                 },
@@ -325,7 +335,7 @@ class PlanBetterService:
         return req_id
 
     def update_patient_availability(
-            self, pid: str, weekdays: List[int], start_hm: str, end_hm: str
+        self, pid: str, weekdays: List[int], start_hm: str, end_hm: str
     ) -> List[Appointment]:
         """Actualiza la disponibilidad semanal del paciente y avisa a Coordinación si choca con citas."""
         s_min = hm2m(start_hm)
@@ -337,8 +347,8 @@ class PlanBetterService:
             ap
             for ap in self.world.active(pid)
             if ap.status != "COMPLETED"
-               and ap.start >= self.world.now
-               and (iso_wd(ap.day) not in new_map or (ap.start % DAY) < s_min or (ap.end % DAY) > e_min)
+            and ap.start >= self.world.now
+            and (iso_wd(ap.day) not in new_map or (ap.start % DAY) < s_min or (ap.end % DAY) > e_min)
         ]
 
         days_txt = ", ".join(DAYS_ES[d] for d in sorted(weekdays))
@@ -378,7 +388,7 @@ class PlanBetterService:
         return conflicts
 
     def update_patient_preferences(
-            self, pid: str, preference: str, companion: bool, extra_note: str = ""
+        self, pid: str, preference: str, companion: bool, extra_note: str = ""
     ) -> bool:
         """Actualiza las preferencias de visita del participante y avisa a Coordinación si hay citas futuras."""
         p_obj = self.world.participants[pid]
@@ -433,7 +443,7 @@ class PlanBetterService:
     # ACCIONES DE NEGOCIO: RESPONSABLE DE SECCIÓN Y PROFESIONAL
     # ==========================================================================
     def block_resource(
-            self, service_name: str, res_id: str, block_date: date, start_hm: str, end_hm: str, reason: str
+        self, service_name: str, res_id: str, block_date: date, start_hm: str, end_hm: str, reason: str
     ) -> Dict[str, Any]:
         res_obj = self.world.resources[res_id]
         res_lbl = f"{res_obj.name} ({res_obj.id})"
@@ -525,7 +535,7 @@ class PlanBetterService:
         return req_id
 
     def save_structured_clinical_note(
-            self, res_id: str, pid: str, safety_status: str, ae_status: str, observations: str
+        self, res_id: str, pid: str, safety_status: str, ae_status: str, observations: str
     ) -> dict:
         res_obj = self.world.resources[res_id]
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -589,8 +599,6 @@ class PlanBetterService:
                 preferred_slot=pref_slot,
             )
             if plan_res.ok:
-                from .incidents import Alternative
-
                 before_active = self.world.active(pid)
                 after_active = w_pref.active(pid)
                 days_before = len({a.day for a in before_active})
@@ -641,7 +649,6 @@ class PlanBetterService:
         ap_target = w_noshow.appts[appt_id]
         ap_target.status = "PROPOSED"
 
-        # Liberar también citas futuras CONFIRMED del participante para que puedan desplazarse en cascada
         for other_ap in w_noshow.active(ap_target.pid):
             if other_ap.id != appt_id and other_ap.start >= ap_target.start and other_ap.status == "CONFIRMED":
                 other_ap.status = "PROPOSED"
@@ -667,7 +674,7 @@ class PlanBetterService:
         return run_scenario(w_noshow, sc_noshow)
 
     def apply_reprogramming(
-            self, incident_result: IncidentResult, alt_key: str, source_request_id: Optional[str] = None
+        self, incident_result: IncidentResult, alt_key: str, source_request_id: Optional[str] = None
     ) -> None:
         alt = next(a for a in incident_result.alternatives if a.key == alt_key)
         title = " / ".join(alt.labels)
@@ -680,7 +687,6 @@ class PlanBetterService:
                     req["status"] = "RESUELTA"
                     req["resolucion"] = f"Aprobada y reprogramada ({title})"
 
-        # Notificar a TODOS los participantes y profesionales afectados por la reprogramación
         for ch in alt.changes:
             pid = ch["pid"]
             old_txt = ch["old"]["start"] if ch["old"] else "Sin cita previa"
