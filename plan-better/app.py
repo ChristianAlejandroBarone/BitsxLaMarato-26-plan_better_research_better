@@ -929,64 +929,43 @@ elif role == "Responsable de Sección":
 # ==============================================================================
 # PANEL C: PROFESIONAL (GANTT + BANDEJA AVISOS + FICHA SIN TEXTOS CORTADOS)
 # ==============================================================================
+# ==============================================================================
+# PANEL C: PROFESIONAL (3 PESTAÑAS: AGENDA [7 DÍAS], VISITAS, AVISOS Y SOLICITUDES)
+# ==============================================================================
 elif role == "Profesional":
     res_obj = w.resources[selected_res_id]
     page_header("Panel profesional", res_obj.name)
 
     prof_notifs = get_actor_notifications("RES", selected_res_id)
-    prof_reqs = [r for r in svc.requests if r.get("res_id") == selected_res_id or (r["id"].startswith("PROF-") and res_obj.name in r.get("detalle", ""))]
+    prof_reqs = [
+        r for r in svc.requests
+        if r.get("res_id") == selected_res_id or (r["id"].startswith("PROF-") and res_obj.name in r.get("detalle", ""))
+    ]
 
-    tab_prof_agenda, tab_prof_inbox = st.tabs([
-        "Mi Agenda (Gantt) y Vista de Visita",
-        f"Avisos y Mis Solicitudes ({len(prof_notifs) + len(prof_reqs)})"
+    tab_prof_agenda, tab_prof_visitas, tab_prof_inbox = st.tabs([
+        "Agenda",
+        "Visitas",
+        f"Avisos y Solicitudes ({len(prof_notifs) + len(prof_reqs)})"
     ])
 
-    with tab_prof_inbox:
-        col_pn, col_pr = st.columns(2)
-        with col_pn:
-            with card("prof-notifs"):
-                st.subheader("Notificaciones de Cambios en tus Pacientes")
-                if not prof_notifs:
-                    st.info("No tienes notificaciones recientes sobre cambios de cita.")
-                else:
-                    for n in prof_notifs:
-                        msg = f"**[{n['timestamp']}] {clean_text(n['title'])}** — {clean_text(n['message'])}"
-                        if n["level"] == "warning":
-                            st.warning(msg)
-                        elif n["level"] == "error":
-                            st.error(msg)
-                        else:
-                            st.info(msg)
+    df_prof = pd.DataFrame(svc.get_visible_appointments(role, res_id=selected_res_id))
 
-        with col_pr:
-            with card("prof-reqs"):
-                st.subheader("Estado de Mis Solicitudes")
-                if not prof_reqs:
-                    st.info("Aún no has enviado solicitudes de cambio a Coordinación.")
-                else:
-                    for r in prof_reqs:
-                        kind = {"PENDIENTE": "warn", "RESUELTA": "ok"}.get(r["status"], "bad")
-                        with st.container(border=True):
-                            st.markdown(f"{pill(r['status'], kind)} &nbsp; **{r['id']}** ({r['created_at']})", unsafe_allow_html=True)
-                            st.caption(clean_text(r["detalle"]))
-                            if r.get("resolucion"):
-                                st.caption(f"Respuesta Coordinación: {clean_text(r['resolucion'])}")
-
+    # --- PESTAÑA 1: AGENDA (SOLO MI AGENDA VISUAL CON SCOPE DE 1 SEMANA) ---
     with tab_prof_agenda:
-        df_prof = pd.DataFrame(svc.get_visible_appointments(role, res_id=selected_res_id))
-
         with card("prof-gantt"):
             st.subheader("Mi Agenda Visual")
             if df_prof.empty:
                 st.info("No tienes citas asignadas actualmente.")
             else:
-                min_p = date.fromisoformat(df_prof["Fecha"].min())
-                max_p = date.fromisoformat(df_prof["Fecha"].max())
+                today_sim = date.fromisoformat(fmt_date(w.now))
+                min_p = min(today_sim, date.fromisoformat(df_prof["Fecha"].min()))
+                max_p = max(today_sim + timedelta(days=7), date.fromisoformat(df_prof["Fecha"].max()))
+                default_end = min(max_p, today_sim + timedelta(days=7))
 
                 fp1, fp2 = st.columns([1.3, 2])
                 prof_range = fp1.date_input(
                     "Rango de fechas:",
-                    value=(min_p, min(max_p, min_p + timedelta(days=21))),
+                    value=(today_sim, default_end),
                     min_value=min_p,
                     max_value=max_p,
                     key="prof_date_range"
@@ -1002,7 +981,7 @@ elif role == "Profesional":
                     df_prof_view = df_prof_view[
                         (df_prof_view["Fecha"] >= prof_range[0].isoformat()) &
                         (df_prof_view["Fecha"] <= prof_range[1].isoformat())
-                        ]
+                    ]
                 if prof_pid_filter:
                     df_prof_view = df_prof_view[df_prof_view["Participante"].isin(prof_pid_filter)]
 
@@ -1020,7 +999,7 @@ elif role == "Profesional":
                     fig_prof.update_yaxes(autorange="reversed")
                     st.plotly_chart(style_fig(fig_prof), use_container_width=True, theme=None)
                 else:
-                    st.info("No tienes citas en el rango de fechas seleccionado.")
+                    st.info("No tienes citas programadas en esta semana.")
 
                 c_t1, c_t2 = st.columns([1.4, 1])
                 with c_t1:
@@ -1037,6 +1016,8 @@ elif role == "Profesional":
                             svc.request_professional_reschedule(selected_res_id, c_id, c_mot)
                             st.success("Solicitud enviada a la bandeja de Coordinación.")
 
+    # --- PESTAÑA 2: VISITAS (VISTA DE VISITA Y CURSO CLÍNICO ESTRUCTURADO) ---
+    with tab_prof_visitas:
         with card("prof-visita"):
             st.subheader("Vista de Visita y Curso Clínico Estructurado")
             pids_prof = sorted(df_prof["Participante"].unique()) if not df_prof.empty else sorted(w.participants.keys())
@@ -1141,6 +1122,37 @@ elif role == "Profesional":
                     f"- **Observaciones:** {nc['obs']}"
                 )
 
+    # --- PESTAÑA 3: AVISOS Y SOLICITUDES ---
+    with tab_prof_inbox:
+        col_pn, col_pr = st.columns(2)
+        with col_pn:
+            with card("prof-notifs"):
+                st.subheader("Notificaciones de Cambios en tus Pacientes")
+                if not prof_notifs:
+                    st.info("No tienes notificaciones recientes sobre cambios de cita.")
+                else:
+                    for n in prof_notifs:
+                        msg = f"**[{n['timestamp']}] {clean_text(n['title'])}** — {clean_text(n['message'])}"
+                        if n["level"] == "warning":
+                            st.warning(msg)
+                        elif n["level"] == "error":
+                            st.error(msg)
+                        else:
+                            st.info(msg)
+
+        with col_pr:
+            with card("prof-reqs"):
+                st.subheader("Estado de Mis Solicitudes")
+                if not prof_reqs:
+                    st.info("Aún no has enviado solicitudes de cambio a Coordinación.")
+                else:
+                    for r in prof_reqs:
+                        kind = {"PENDIENTE": "warn", "RESUELTA": "ok"}.get(r["status"], "bad")
+                        with st.container(border=True):
+                            st.markdown(f"{pill(r['status'], kind)} &nbsp; **{r['id']}** ({r['created_at']})", unsafe_allow_html=True)
+                            st.caption(clean_text(r["detalle"]))
+                            if r.get("resolucion"):
+                                st.caption(f"Respuesta Coordinación: {clean_text(r['resolucion'])}")
 # ==============================================================================
 # PANEL D: PARTICIPANTE (CITAS ≤48H, MÚLTIPLES FECHAS, BANDEJA Y PREFERENCIAS)
 # ==============================================================================
