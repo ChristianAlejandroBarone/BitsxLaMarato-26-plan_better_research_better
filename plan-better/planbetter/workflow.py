@@ -275,7 +275,7 @@ class PlanBetterService:
         proto = self.world.protocols[p_obj.study]
         visit_appts = [a for a in self.world.active(pid) if a.visit == visit_id]
 
-        capture_cfg = getattr(proto, "capture", {}) or {}
+        capture_cfg = getattr(proto, "capture", {}) or getattr(proto, "cfg", {}).get("capture", {})
         if not capture_cfg and isinstance(getattr(proto, "raw", None), dict):
             capture_cfg = proto.raw.get("capture", {})
 
@@ -422,7 +422,7 @@ class PlanBetterService:
         p_obj.attrs["elegible_tau"] = new_elg
 
         proto = self.world.protocols[p_obj.study]
-        optional_acts = set(getattr(proto, "activation", {}).keys())
+        optional_acts = set(getattr(proto, "cfg", {}).get("activation", {}).keys())
         if not optional_acts and isinstance(getattr(proto, "raw", None), dict):
             optional_acts = set(proto.raw.get("activation", {}).keys())
 
@@ -490,12 +490,25 @@ class PlanBetterService:
         res_services = self.get_resource_services()
 
         service_max_day: Dict[str, int] = {srv: now_day for srv in self.get_all_services()}
-        for rid, intervals in self.world.cal.free.items():
-            srv = res_services.get(rid, "General")
-            for _, end_min in intervals:
-                end_day = end_min // DAY
-                if end_day > service_max_day.get(srv, now_day):
-                    service_max_day[srv] = end_day
+        for key, val in self.world.cal.free.items():
+            if isinstance(key, tuple):
+                rid, day_ord = key[0], int(key[1])
+                srv = res_services.get(rid, "General")
+                if val and day_ord > service_max_day.get(srv, now_day):
+                    service_max_day[srv] = day_ord
+            else:
+                rid = key
+                srv = res_services.get(rid, "General")
+                if isinstance(val, dict):
+                    for day_ord, ivs in val.items():
+                        if ivs and int(day_ord) > service_max_day.get(srv, now_day):
+                            service_max_day[srv] = int(day_ord)
+                elif isinstance(val, (list, tuple)):
+                    for item in val:
+                        if isinstance(item, (list, tuple)) and len(item) >= 2:
+                            end_day = item[1] // DAY
+                            if end_day > service_max_day.get(srv, now_day):
+                                service_max_day[srv] = end_day
 
         statuses: List[dict] = []
         for srv, max_d in sorted(service_max_day.items()):
@@ -564,12 +577,18 @@ class PlanBetterService:
         new_e = abs_dt(target_date, new_end_hm)
 
         # Sustituir franjas FREE de ese día para el recurso por la nueva ventana
-        existing_free = self.world.cal.free.get(res_id, [])
-        filtered = [iv for iv in existing_free if iv[1] <= day_start or iv[0] >= day_end]
-        if new_e > new_s:
-            filtered.append((new_s, new_e))
-        filtered.sort()
-        self.world.cal.free[res_id] = filtered
+        if (res_id, day_ord) in self.world.cal.free or any(isinstance(k, tuple) for k in self.world.cal.free):
+            self.world.cal.free[(res_id, day_ord)] = [(new_s, new_e)] if new_e > new_s else []
+        else:
+            existing_free = self.world.cal.free.get(res_id, [])
+            if isinstance(existing_free, dict):
+                existing_free[day_ord] = [(new_s, new_e)] if new_e > new_s else []
+            else:
+                filtered = [iv for iv in existing_free if iv[1] <= day_start or iv[0] >= day_end]
+                if new_e > new_s:
+                    filtered.append((new_s, new_e))
+                filtered.sort()
+                self.world.cal.free[res_id] = filtered
 
         # Detectar citas que quedan fuera de la nueva disponibilidad
         affected_appts = [
@@ -1007,15 +1026,25 @@ class PlanBetterService:
                 if a.status == "PROPOSED":
                     w_pref.remove(a.id)
 
+            effective_not_before = w_pref.now
+            if pref_day is not None:
+                effective_not_before = max(effective_not_before, int(pref_day) * DAY)
+                wd = iso_wd(int(pref_day))
+                slot_str = str(pref_slot or "")
+                if "08:00 - 11:00" in slot_str:
+                    w_pref.avail[pid] = {wd: [(480, 660)]}
+                elif "11:00 - 14:00" in slot_str:
+                    w_pref.avail[pid] = {wd: [(660, 840)]}
+                else:
+                    w_pref.avail[pid] = {wd: [(480, 840)]}
+
             plan_res = plan_participant_cpsat(
                 w_pref,
                 pid,
                 strategy="compact",
                 d0_order="pref",
                 fixed=fixed,
-                not_before=w_pref.now,
-                preferred_day=pref_day,
-                preferred_slot=pref_slot,
+                not_before=effective_not_before,
             )
             if plan_res.ok:
                 before_active = self.world.active(pid)
@@ -1025,6 +1054,7 @@ class PlanBetterService:
 
                 alt_pref = Alternative(
                     key="patient_preference",
+                    name="Preferencia del Paciente (CP-SAT)",
                     labels=["Preferencia del Paciente (CP-SAT)"],
                     feasible=True,
                     world=w_pref,
@@ -1041,6 +1071,7 @@ class PlanBetterService:
                         }
                         for a in plan_res.appts
                     ],
+                    unresolved=[],
                     failures={},
                     metrics={
                         "appointments_changed": len(plan_res.appts),

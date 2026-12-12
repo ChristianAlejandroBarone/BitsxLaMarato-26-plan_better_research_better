@@ -151,7 +151,7 @@ header[data-testid="stHeader"] {
   color: #475569 !important;
 }
 
-/* Tags seleccionados en multiselect: texto e icono blancos sobre el primaryColor */
+/* Tags seleccionados en multiselect */
 .stApp [data-baseweb="tag"] span,
 .stApp [data-baseweb="tag"] span span {
   color: #FFFFFF !important;
@@ -239,7 +239,6 @@ _EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2300-\u23FF\u25A0-\u25FF\u2600-\
 
 
 def clean_text(value):
-    """Quita pictogramas de los textos que genera el servicio antes de mostrarlos."""
     return _EMOJI_RE.sub("", value).strip() if isinstance(value, str) else value
 
 
@@ -251,7 +250,6 @@ def clean_df(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def card(key: str):
-    """Subpanel con contorno."""
     try:
         return st.container(key=f"pb-card-{key}")
     except TypeError:
@@ -292,99 +290,15 @@ def style_fig(fig):
 
 
 def sync_completed_appointments(persist_now: bool = True):
-    """Marca automáticamente como COMPLETED las citas cuya hora de fin ya ha pasado respecto a w.now."""
-    if hasattr(svc, "sync_completed_appointments"):
-        svc.sync_completed_appointments()
-        return
-    changed = False
-    for ap in w.appts.values():
-        if ap.status in ("PROPOSED", "CONFIRMED") and ap.end <= w.now:
-            ap.status = "COMPLETED"
-            changed = True
-    if changed and persist_now:
-        svc.log_event("Sistema", "Reloj Simulado", "Citas Completadas", f"Actualizado hasta {fmt_date(w.now)} {fmt_hm(w.now)}")
+    svc.sync_completed_appointments(persist_changes=persist_now)
 
 
 def record_notification(target_type: str, target_id: str, title: str, message: str, level: str = "info"):
-    """Registra avisos cruzados para Participantes ('PID') y Profesionales ('RES')."""
-    if hasattr(svc, "push_notification"):
-        svc.push_notification(target_type, target_id, title, message, level=level)
-    st.session_state.setdefault("ui_notifs", []).insert(
-        0,
-        {
-            "timestamp": fmt_hm(w.now),
-            "target_type": target_type,
-            "target_id": target_id,
-            "title": title,
-            "message": message,
-            "level": level,
-        },
-    )
+    svc.push_notification(target_type, target_id, title, message, level=level)
 
 
 def get_actor_notifications(target_type: str, target_id: str) -> list[dict]:
-    items = [
-        n for n in st.session_state.get("ui_notifs", [])
-        if n["target_type"] == target_type and n["target_id"] == target_id
-    ]
-    if target_type == "PID" and target_id in svc.patient_notices:
-        txt = clean_text(svc.patient_notices[target_id])
-        if not any(clean_text(x["message"]) == txt for x in items):
-            items.insert(
-                0,
-                {
-                    "timestamp": "Reciente",
-                    "target_type": "PID",
-                    "target_id": target_id,
-                    "title": "Aviso de Coordinación",
-                    "message": txt,
-                    "level": "error" if svc.patient_notices[target_id].lstrip().startswith("❌") else "warning",
-                },
-            )
-    return items
-
-
-def run_safe_noshow_evaluation(ap_id: str):
-    """Prepara y evalúa un No-Show desplazando citas pasadas al presente simulado para evitar ordinal <= 0."""
-    w_noshow = w.copy()
-    ap_target = w_noshow.appts[ap_id]
-
-    dur = ap_target.end - ap_target.start
-    ap_target.status = "PROPOSED"
-    ap_target.start = w_noshow.now
-    ap_target.end = w_noshow.now + dur
-
-    p_obj = w_noshow.participants[ap_target.pid]
-    today_str = fmt_date(w_noshow.now)
-    for k in ("screening_date", "start_date", "enrollment_date", "data_inici", "anchor_date"):
-        if k in p_obj.attrs and isinstance(p_obj.attrs[k], str) and p_obj.attrs[k] < today_str:
-            p_obj.attrs[k] = today_str
-
-    for other_ap in list(w_noshow.appts.values()):
-        if (
-                other_ap.pid == ap_target.pid
-                and other_ap.id != ap_id
-                and other_ap.status == "CONFIRMED"
-                and other_ap.start >= w_noshow.now
-        ):
-            other_ap.status = "PROPOSED"
-
-    act_name = w.protocols[ap_target.study].activities[ap_target.act].name
-    sc_noshow = {
-        "scenario_id": f"NOSHOW_{ap_id}",
-        "type": "CANCEL_APPOINTMENT",
-        "target_id": ap_target.pid,
-        "reference": ap_id,
-        "trigger_at": f"{today_str}T{fmt_hm(w_noshow.now)}",
-        "accio": f"Incomparecencia (No-Show) de {ap_target.pid} en {ap_id} ({act_name}). Recálculo de prueba y citas dependientes.",
-    }
-    svc.log_event(
-        "Coordinación",
-        "Coord. Principal",
-        "No-Show Reportado",
-        f"{ap_target.pid} no asistió a {ap_id} ({fmt_date(w.appts[ap_id].start)}). Calculando alternativas.",
-    )
-    return svc.evaluate_scenario(sc_noshow)
+    return svc.get_notifications_for(target_type, target_id)
 
 
 # Sincronizar al arrancar la vista
@@ -404,32 +318,23 @@ st.sidebar.markdown(
 )
 c_clk1, c_clk2 = st.sidebar.columns(2)
 if c_clk1.button("+2 días", use_container_width=True):
-    if hasattr(svc, "advance_time"):
-        svc.advance_time(2 * DAY)
-    else:
-        w.now += 2 * DAY
-        sync_completed_appointments(persist_now=True)
-        svc.persist()
+    svc.advance_time(2 * DAY)
     st.rerun()
 
 if c_clk2.button("+7 días", use_container_width=True):
-    if hasattr(svc, "advance_time"):
-        svc.advance_time(7 * DAY)
-    else:
-        w.now += 7 * DAY
-        sync_completed_appointments(persist_now=True)
-        svc.persist()
+    svc.advance_time(7 * DAY)
     st.rerun()
 
 pending_count = svc.get_pending_requests_count()
-has_forecast = hasattr(svc, "get_capacity_forecast")
-forecast_data = svc.get_capacity_forecast(horizon_days=21, saturation_threshold=0.85) if has_forecast else {"resource_risks": [], "window_risks": []}
-risk_count = len(forecast_data["resource_risks"]) + len(forecast_data["window_risks"])
+forecast_data = svc.get_capacity_forecast(horizon_days=21, saturation_threshold=0.85)
+freshness_list = svc.check_section_calendar_freshness(min_horizon_days=30)
+outdated_sections = [s for s in freshness_list if s["requiere_alerta"]]
+risk_count = len(forecast_data["resource_risks"]) + len(forecast_data["window_risks"]) + len(outdated_sections)
 
 if pending_count > 0:
     st.sidebar.warning(f"{pending_count} solicitud(es)/colisión(es) pendientes en Coordinación")
 if risk_count > 0:
-    st.sidebar.error(f"{risk_count} alerta(s) proactivas de capacidad/ventana")
+    st.sidebar.error(f"{risk_count} alerta(s) proactivas de capacidad/calendario")
 
 role = st.sidebar.selectbox(
     "Rol activo (Demo RBAC):",
@@ -451,33 +356,32 @@ elif role == "Participante":
 
 st.sidebar.divider()
 if role == "Coordinación":
-    st.sidebar.info("Acceso global: agendas, previsión de saturación, control de asistencia (No-Shows) y auditoría.")
+    st.sidebar.info("Acceso global: agendas, previsión de saturación, control de asistencia (No-Shows), subestudios opcionales y auditoría.")
 elif role == "Responsable de Sección":
-    st.sidebar.info(f"Visibilidad limitada a **{selected_service}**. Bloqueos notifican colisiones a Coordinación.")
+    st.sidebar.info(f"Visibilidad limitada a **{selected_service}**. Edición de disponibilidad futura (E07), estado de calendario (E08) y bloqueos.")
 elif role == "Profesional":
-    st.sidebar.info("Agenda visual personal, avisos de cambios y curso clínico estructurado.")
+    st.sidebar.info("Agenda visual semanal, plantillas dinámicas por visita, arrastre de AE activos (E12) y subestudios opcionales (R06).")
 elif role == "Participante":
-    st.sidebar.info("Agenda personal, confirmación ≤48h, disponibilidad semanal y preferencias de visita.")
+    st.sidebar.info("Agenda personal cronológica, confirmación ≤48h, disponibilidad semanal y preferencias de visita.")
 
 st.sidebar.divider()
 st.sidebar.caption("Persistencia SQLite activa")
 if st.sidebar.button("Resetear Demo a Estado Inicial", use_container_width=True):
     svc.reset_demo()
     for k in (
-            "active_incident_res",
-            "active_req_id",
-            "sim_panel_res",
-            "noshow_incident_res",
-            "noshow_selected_appt",
-            "last_applied_msg",
-            "ui_notifs",
+        "active_incident_res",
+        "active_req_id",
+        "sim_panel_res",
+        "noshow_incident_res",
+        "noshow_selected_appt",
+        "last_applied_msg",
     ):
         st.session_state.pop(k, None)
     st.rerun()
 
 
 def render_incident_result(res, source_request_id: str = None, state_key_to_clear: str = "active_incident_res"):
-    """Renderiza el resultado de evaluación del motor con comparativa de métricas y confirmación."""
+    """Renderiza el resultado del motor con ranking multi-criterio (P01) y tiempos de traslado (R08)."""
     st.markdown(f"#### Diagnóstico del Motor ({res.scenario['scenario_id']})")
     for n in res.notes:
         st.caption(f"• {clean_text(n)}")
@@ -494,12 +398,31 @@ def render_incident_result(res, source_request_id: str = None, state_key_to_clea
         st.warning("No se han podido generar alternativas automáticamente dentro de la ventana permitida.")
         return
 
-    cols = st.columns(len(res.alternatives))
-    for idx, alt in enumerate(res.alternatives):
+    # Selector de Prioridad de Optimización (Regla P01)
+    prio_options = {
+        "Minimizar días presenciales (agrupar visitas)": "min_days",
+        "Minimizar retraso (primera fecha libre)": "earliest",
+        "Cero / mínimo impacto en otros pacientes": "least_disruption",
+    }
+    prio_label = st.radio(
+        "Criterio de prioridad para recomendar alternativa (Regla P01):",
+        list(prio_options.keys()),
+        horizontal=True,
+        key=f"prio_{state_key_to_clear}_{res.scenario['scenario_id']}"
+    )
+    ranked_items = svc.rank_alternatives_by_priority(res, priority=prio_options[prio_label])
+
+    cols = st.columns(len(ranked_items))
+    for idx, item in enumerate(ranked_items):
+        alt = item["alternative"]
+        is_rec = item["recommended"]
+        transfer_min = item["transfer_min"]
         m = alt.metrics
         with cols[idx]:
             with st.container(border=True):
                 title = " / ".join(alt.labels)
+                if is_rec:
+                    st.markdown(pill("⭐ Recomendada según criterio", "ok"), unsafe_allow_html=True)
                 if alt.feasible:
                     st.success(f"**[VIABLE] {title}**")
                 else:
@@ -509,6 +432,7 @@ def render_incident_result(res, source_request_id: str = None, state_key_to_clea
                 st.write(f"**Otros pacientes afectados:** {m['other_participants_changed']}")
                 st.write(f"**Días presenciales:** {m['days_before']} → {m['days_after']}")
                 st.write(f"**Espera total:** {m['wait_min_before']} → {m['wait_min_after']} min")
+                st.write(f"**Traslado entre edificios (A/B):** {transfer_min} min")
                 st.write(f"**Retraso máx.:** {m['max_delay_days']} días")
 
                 if alt.changes:
@@ -530,31 +454,14 @@ def render_incident_result(res, source_request_id: str = None, state_key_to_clea
                     btn_key = f"apply_{state_key_to_clear}_{res.scenario['scenario_id']}_{alt.key}_{idx}"
                     if st.button("Confirmar y Aplicar", key=btn_key, type="primary"):
                         svc.apply_reprogramming(res, alt.key, source_request_id=source_request_id)
-
-                        for ch in alt.changes:
-                            pid_ch = ch["pid"]
-                            old_t = ch["old"]["start"] if ch["old"] else "Sin cita previa"
-                            new_t = f"{ch['new']['start']} ({', '.join(ch['new']['res'])})" if ch["new"] else "Pendiente"
-                            det = f"Visita {ch['visit']}/{ch['act']}: {old_t} → {new_t}"
-                            svc.patient_notices[pid_ch] = f"Coordinación ha reprogramado tu prueba ({det}) bajo '{title}'."
-                            record_notification("PID", pid_ch, f"Actualización de agenda ({title})", f"Se ha reprogramado tu prueba: {det}.", level="warning")
-
-                            res_set = set()
-                            if ch["old"]:
-                                res_set.update(ch["old"]["res"])
-                            if ch["new"]:
-                                res_set.update(ch["new"]["res"])
-                            for rid in res_set:
-                                record_notification("RES", rid, f"Cambio en agenda de {pid_ch}", f"Cita modificada: {det} ({title}).", level="warning")
-
                         svc.persist()
                         for k in (
-                                state_key_to_clear,
-                                "active_incident_res",
-                                "noshow_incident_res",
-                                "noshow_selected_appt",
-                                "sim_panel_res",
-                                "active_req_id",
+                            state_key_to_clear,
+                            "active_incident_res",
+                            "noshow_incident_res",
+                            "noshow_selected_appt",
+                            "sim_panel_res",
+                            "active_req_id",
                         ):
                             st.session_state.pop(k, None)
                         st.session_state.last_applied_msg = (
@@ -581,13 +488,13 @@ if role == "Coordinación":
     c1.metric("Citas Activas", len(df_all))
     c2.metric("Completadas", completed_count)
     c3.metric("Solicitudes / Colisiones", pending_count)
-    c4.metric("Alertas Proactivas (21d)", risk_count)
+    c4.metric("Alertas Proactivas (21d/30d)", risk_count)
     c5.metric("Violaciones Protocolo", len(violations))
 
     tab_cal, tab_ops, tab_cap_sim, tab_log = st.tabs([
         "Calendario Global",
         f"Bandeja y Asistencia ({pending_count})",
-        f"Capacidad y Simulación ({risk_count})",
+        f"Capacidad, Gobernanza y Simulación ({risk_count})",
         "Historial de Auditoría"
     ])
 
@@ -641,7 +548,8 @@ if role == "Coordinación":
             "Seleccionar flujo operativo:",
             [
                 f"Bandeja de Solicitudes y Colisiones ({pending_count})",
-                f"Control de Asistencia / No-Shows ({completed_count} completadas)"
+                f"Control de Asistencia / No-Shows ({completed_count} completadas)",
+                "Gestión Subestudios Opcionales (PET Tau)"
             ],
             horizontal=True
         )
@@ -666,7 +574,7 @@ if role == "Coordinación":
                             if req.get("resolucion"):
                                 col_info.caption(f"Resolución: {clean_text(req['resolucion'])}")
 
-                            if req["status"] == "PENDIENTE":
+                            if req["status"] == "PENDIENTE" and req["scenario"].get("type") != "INFO_ONLY":
                                 is_selected_req = st.session_state.get("active_req_id") == req["id"]
                                 btn_lbl = "Alternativas calculadas (ver abajo)" if is_selected_req else "Calcular Reprogramación"
                                 if col_act.button(btn_lbl, key=f"sim_{req['id']}", type="primary", disabled=is_selected_req):
@@ -677,13 +585,14 @@ if role == "Coordinación":
                                 reject_reason = col_act.text_input("Motivo rechazo:", key=f"rej_txt_{req['id']}", placeholder="Ej. Fuera de ventana")
                                 if col_act.button("Rechazar Solicitud", key=f"rej_{req['id']}"):
                                     svc.reject_request(req["id"], reject_reason)
-                                    req["resolucion"] = f"Rechazada: {reject_reason or 'Fuera de ventana del protocolo'}"
-                                    if req.get("pid"):
-                                        record_notification("PID", req["pid"], f"Solicitud {req['id']} rechazada", req["resolucion"], level="error")
-                                    if req.get("res_id"):
-                                        record_notification("RES", req["res_id"], f"Solicitud {req['id']} rechazada", req["resolucion"], level="error")
                                     st.session_state.pop("active_incident_res", None)
                                     st.session_state.pop("active_req_id", None)
+                                    st.rerun()
+                            elif req["status"] == "PENDIENTE":
+                                if col_act.button("Marcar como Revisada", key=f"ack_{req['id']}", type="primary"):
+                                    req["status"] = "RESUELTA"
+                                    req["resolucion"] = "Revisada y gestionada por Coordinación"
+                                    svc.persist()
                                     st.rerun()
 
                 if "active_incident_res" in st.session_state:
@@ -694,7 +603,7 @@ if role == "Coordinación":
                         state_key_to_clear="active_incident_res"
                     )
 
-        else:
+        elif vista_ops.startswith("Control de Asistencia"):
             with card("noshow"):
                 st.subheader("Registro de Citas Completadas y Gestión de Ausencias (No-Show)")
                 st.caption(
@@ -730,14 +639,14 @@ if role == "Coordinación":
                                 )
                             else:
                                 if c_btn.button(
-                                        "No asistió (Reprogramar)",
-                                        key=f"noshow_{ap_id}",
-                                        type="primary",
-                                        use_container_width=True
+                                    "No asistió (Reprogramar)",
+                                    key=f"noshow_{ap_id}",
+                                    type="primary",
+                                    use_container_width=True
                                 ):
                                     st.session_state.noshow_selected_appt = ap_id
                                     try:
-                                        st.session_state.noshow_incident_res = run_safe_noshow_evaluation(ap_id)
+                                        st.session_state.noshow_incident_res = svc.evaluate_noshow(ap_id)
                                     except ValueError:
                                         st.session_state.pop("noshow_selected_appt", None)
                                         st.error(
@@ -750,12 +659,36 @@ if role == "Coordinación":
                     st.divider()
                     render_incident_result(st.session_state.noshow_incident_res, state_key_to_clear="noshow_incident_res")
 
-    # --- TAB 3: CAPACIDAD PROACTIVA + SIMULADOR DE ESCENARIOS ---
+        else:
+            with card("coord-tau"):
+                st.subheader("Activación / Revocación Dinámica de Pruebas Opcionales (Sección 02 · Regla R06)")
+                st.caption("Gestiona la elegibilidad y aceptación del subestudio opcional (PET Tau) y actualiza automáticamente la agenda del participante.")
+                tau_pid = st.selectbox("Seleccionar Participante:", sorted(w.participants.keys()), key="coord_tau_pid")
+                tp = w.participants[tau_pid]
+                cur_acc = tp.attrs.get("accepta_tau", "NO").upper() == "YES"
+                cur_elg = tp.attrs.get("elegible_tau", "NO").upper() == "YES"
+
+                tc1, tc2 = st.columns(2)
+                new_elg = tc1.checkbox("Participante elegible para subestudio opcional (elegible_tau)", value=cur_elg, key="coord_elg_chk")
+                new_acc = tc2.checkbox("Participante acepta subestudio opcional (accepta_tau)", value=cur_acc, key="coord_acc_chk")
+
+                if st.button("Actualizar Estado Opcional y Replanificar", type="primary", key="coord_tau_save"):
+                    res_tau = svc.set_participant_optional_trial_status(
+                        "Coordinación", "Coord. Principal", tau_pid, accepta_tau=new_acc, elegible_tau=new_elg
+                    )
+                    st.success(
+                        f"Estado actualizado para {tau_pid} (accepta_tau={res_tau['accepta_tau']}, elegible_tau={res_tau['elegible_tau']}). "
+                        f"Citas canceladas: {len(res_tau['cancelled_appts'])} · Nuevas planificadas: {'Sí' if res_tau['scheduled_new'] else 'No'}."
+                    )
+                    st.rerun()
+
+    # --- TAB 3: CAPACIDAD PROACTIVA + GOBERNANZA + SIMULADOR DE ESCENARIOS ---
     with tab_cap_sim:
         vista_cap = st.radio(
             "Seleccionar herramienta de planificación:",
             [
-                f"Previsión de Saturación y Ventanas ({risk_count} alertas)",
+                f"Previsión de Saturación y Ventanas ({len(forecast_data['resource_risks']) + len(forecast_data['window_risks'])} alertas)",
+                f"Gobernanza de Calendarios por Sección — E08 ({len(outdated_sections)} alertas)",
                 "Simulador de Escenarios e Incidencias"
             ],
             horizontal=True
@@ -792,6 +725,30 @@ if role == "Coordinación":
                         st.dataframe(pd.DataFrame(forecast_data["window_risks"]), use_container_width=True)
                     else:
                         st.success("Todos los participantes tienen margen holgado respecto a sus ventanas del protocolo.")
+
+        elif vista_cap.startswith("Gobernanza"):
+            with card("gov-e08"):
+                st.subheader("Control de Actualización de Disponibilidad por Servicio (Escenario E08)")
+                st.caption("Verifica que cada sección tenga franjas de disponibilidad publicadas a al menos 30 días vista.")
+                for item in freshness_list:
+                    with st.container(border=True):
+                        gc1, gc2, gc3 = st.columns([2, 1.2, 1.4])
+                        kind = "bad" if item["requiere_alerta"] else "ok"
+                        gc1.markdown(
+                            f"**{item['servicio']}** &nbsp; {pill(item['estado'], kind)}<br>"
+                            f"<small>Cubierto hasta: {item['cubierto_hasta']} ({item['dias_horizonte']} días de horizonte)</small>",
+                            unsafe_allow_html=True
+                        )
+                        if item["requiere_alerta"]:
+                            if gc2.button("Enviar Recordatorio", key=f"rem_{item['servicio']}", use_container_width=True):
+                                svc.send_section_calendar_reminder(item["servicio"], escalate_to_coord=False)
+                                st.success(f"Recordatorio registrado para {item['servicio']}.")
+                            if gc3.button("Escalar a Coordinación", key=f"esc_{item['servicio']}", type="primary", use_container_width=True):
+                                req_id = svc.send_section_calendar_reminder(item["servicio"], escalate_to_coord=True)
+                                st.warning(f"Incidencia escalada ({req_id}) en bandeja de Coordinación.")
+                                st.rerun()
+                        else:
+                            gc2.caption("Horizonte correcto (≥ 30 días)")
 
         else:
             col_sc1, col_sc2 = st.columns(2)
@@ -862,7 +819,7 @@ if role == "Coordinación":
                 st.caption("Sin cambios registrados aún.")
 
 # ==============================================================================
-# PANEL B: RESPONSABLE DE SECCIÓN (CON GANTT DE SERVICIO + BLOQUEO)
+# PANEL B: RESPONSABLE DE SECCIÓN (GANTT + GOBERNANZA E07 / E08 + BLOQUEO)
 # ==============================================================================
 elif role == "Responsable de Sección":
     page_header("Panel de sección", selected_service)
@@ -871,11 +828,18 @@ elif role == "Responsable de Sección":
     for sr in sec_risks:
         st.warning(f"**Alerta de saturación en tu sección:** {clean_text(sr['recomendacion'])}")
 
+    sec_fresh = next((s for s in freshness_list if s["servicio"] == selected_service), None)
+    if sec_fresh and sec_fresh["requiere_alerta"]:
+        st.error(
+            f"**Calendario desactualizado (Escenario E08):** Tu sección solo tiene disponibilidad cargada hasta "
+            f"**{sec_fresh['cubierto_hasta']}** ({sec_fresh['dias_horizonte']} días). Se requiere cubrir al menos 30 días."
+        )
+
     res_services = svc.get_resource_services()
     sec_resources = [r for r in w.resources.values() if res_services.get(r.id) == selected_service]
     df_sec = pd.DataFrame(svc.get_visible_appointments(role, service=selected_service))
 
-    col1, col2 = st.columns([2.2, 1])
+    col1, col2 = st.columns([2.1, 1.1])
     with col1:
         with card("sec-plan"):
             st.subheader(f"Planificación Visual y Agenda — {selected_service}")
@@ -908,17 +872,40 @@ elif role == "Responsable de Sección":
                 st.info("No hay pruebas programadas en esta sección.")
 
     with col2:
+        # Escenario E07: Modificar disponibilidad futura de recurso y detectar conflictos sin confirmarlos
+        with card("sec-mod-avail"):
+            st.subheader("Modificar Disponibilidad Futura (E07)")
+            st.caption("Edita la franja horaria de un recurso/profesional y detecta si afecta a citas ya programadas.")
+            res_map = {f"{r.name} ({r.id})": r.id for r in sec_resources}
+            m_res_lbl = st.selectbox("Recurso / Profesional:", list(res_map.keys()), key="e07_res")
+            m_res_id = res_map[m_res_lbl]
+            m_date = st.date_input("Fecha a modificar:", value=date(2027, 1, 20), key="e07_date")
+            mc1, mc2 = st.columns(2)
+            m_ini = mc1.text_input("Nueva hora inicio:", "09:00", key="e07_ini")
+            m_fin = mc2.text_input("Nueva hora fin:", "12:00", key="e07_fin")
+
+            if st.button("Actualizar Franja Horaria", type="primary", key="e07_btn"):
+                mod_out = svc.modify_resource_future_availability(selected_service, m_res_id, m_date, m_ini, m_fin)
+                if mod_out["has_conflict"]:
+                    c_ids = ", ".join(f"{a.id} ({a.pid})" for a in mod_out["affected_appts"])
+                    st.error(
+                        f"**Conflicto detectado ({mod_out['req_id']}):** {len(mod_out['affected_appts'])} cita(s) ({c_ids}) "
+                        "quedan fuera de la nueva franja. No se han confirmado cambios; incidencia enviada a Coordinación."
+                    )
+                else:
+                    st.success(f"Disponibilidad actualizada ({mod_out['new_window']}) sin conflictos con citas activas.")
+
         with card("sec-block"):
             st.subheader("Bloquear Disponibilidad / Sala")
-            res_map = {f"{r.name} ({r.id})": r.id for r in sec_resources}
-            b_res_lbl = st.selectbox("Recurso / Sala:", list(res_map.keys()))
+            b_res_lbl = st.selectbox("Recurso / Sala:", list(res_map.keys()), key="blk_res")
             b_res_id = res_map[b_res_lbl]
-            b_date = st.date_input("Fecha bloqueo:", value=date(2027, 1, 18))
-            b_ini = st.text_input("Hora inicio (HH:MM):", "08:00")
-            b_fin = st.text_input("Hora fin (HH:MM):", "14:00")
-            b_motivo = st.text_input("Motivo:", "Mantenimiento / Baja personal")
+            b_date = st.date_input("Fecha bloqueo:", value=date(2027, 1, 18), key="blk_date")
+            bc1, bc2 = st.columns(2)
+            b_ini = bc1.text_input("Inicio (HH:MM):", "08:00", key="blk_ini")
+            b_fin = bc2.text_input("Fin (HH:MM):", "14:00", key="blk_fin")
+            b_motivo = st.text_input("Motivo:", "Mantenimiento / Baja personal", key="blk_mot")
 
-            if st.button("Registrar Bloqueo", type="primary"):
+            if st.button("Registrar Bloqueo", type="primary", key="blk_btn"):
                 outcome = svc.block_resource(selected_service, b_res_id, b_date, b_ini, b_fin, b_motivo)
                 if outcome["has_collision"]:
                     c_ids = ", ".join(f"{a.id} ({a.pid})" for a in outcome["colliding"])
@@ -927,14 +914,12 @@ elif role == "Responsable de Sección":
                     st.success("Bloqueo registrado correctamente. No afecta a ninguna cita programada.")
 
 # ==============================================================================
-# PANEL C: PROFESIONAL (GANTT + BANDEJA AVISOS + FICHA SIN TEXTOS CORTADOS)
-# ==============================================================================
-# ==============================================================================
-# PANEL C: PROFESIONAL (3 PESTAÑAS: AGENDA [7 DÍAS], VISITAS, AVISOS Y SOLICITUDES)
+# PANEL C: PROFESIONAL (3 PESTAÑAS: AGENDA [7 DÍAS], VISITAS [E12+R06], AVISOS)
 # ==============================================================================
 elif role == "Profesional":
     res_obj = w.resources[selected_res_id]
-    page_header("Panel profesional", res_obj.name)
+    prof_service = svc.get_resource_services().get(selected_res_id)
+    page_header("Panel profesional", f"{res_obj.name} · {prof_service}")
 
     prof_notifs = get_actor_notifications("RES", selected_res_id)
     prof_reqs = [
@@ -1016,7 +1001,7 @@ elif role == "Profesional":
                             svc.request_professional_reschedule(selected_res_id, c_id, c_mot)
                             st.success("Solicitud enviada a la bandeja de Coordinación.")
 
-    # --- PESTAÑA 2: VISITAS (VISTA DE VISITA Y CURSO CLÍNICO ESTRUCTURADO) ---
+    # --- PESTAÑA 2: VISITAS (PLANTILLAS PROTOCOLO, ARRASTRE AE E12 Y SUBESTUDIO R06) ---
     with tab_prof_visitas:
         with card("prof-visita"):
             st.subheader("Vista de Visita y Curso Clínico Estructurado")
@@ -1034,6 +1019,23 @@ elif role == "Profesional":
                 k3.markdown(f'<div class="pb-kv-label">Preferencia de Visitas</div><div class="pb-kv-val">{p_obj.preference}</div>', unsafe_allow_html=True)
                 k4.markdown(f'<div class="pb-kv-label">Acompañante</div><div class="pb-kv-val">{"Requerido (Sí)" if p_obj.companion else "No requerido"}</div>', unsafe_allow_html=True)
 
+            # Gestión dinámica de subestudio opcional (Sección 02 · Regla R06)
+            with st.expander("Subestudio Opcional (PET Tau) — Elegibilidad y Consentimiento (Regla R06)", expanded=False):
+                cur_acc = p_obj.attrs.get("accepta_tau", "NO").upper() == "YES"
+                cur_elg = p_obj.attrs.get("elegible_tau", "NO").upper() == "YES"
+                oc1, oc2, oc3 = st.columns([1.2, 1.2, 1.2])
+                elg_chk = oc1.checkbox("Elegible (elegible_tau)", value=cur_elg, key=f"prof_elg_{sel_p}")
+                acc_chk = oc2.checkbox("Acepta subestudio (accepta_tau)", value=cur_acc, key=f"prof_acc_{sel_p}")
+                if oc3.button("Guardar Estado Subestudio", type="primary", key=f"prof_save_tau_{sel_p}"):
+                    out_tau = svc.set_participant_optional_trial_status(
+                        "Profesional", res_obj.name, sel_p, accepta_tau=acc_chk, elegible_tau=elg_chk
+                    )
+                    st.success(
+                        f"Consentimiento actualizado ({out_tau['accepta_tau']}/{out_tau['elegible_tau']}). "
+                        f"Canceladas: {len(out_tau['cancelled_appts'])} · Nuevas citas: {'Sí' if out_tau['scheduled_new'] else 'No'}."
+                    )
+                    st.rerun()
+
             st.markdown("#### Progreso del Protocolo (Schedule of Activities)")
             visits_list = prog["visits_summary"]
             for row_start in range(0, len(visits_list), 4):
@@ -1048,79 +1050,78 @@ elif role == "Profesional":
                             st.progress(ratio)
                             st.caption(f"{vs['done']} de {vs['total']} pruebas completadas")
 
-            if prog["clinical_rows"]:
-                st.markdown("#### Antecedentes y Continuidad Clínica (Registro Previo)")
-                df_clin = pd.DataFrame(prog["clinical_rows"]).rename(columns={
-                    "participant_id": "Participante",
-                    "visit_id": "Visita",
-                    "tipus": "Tipo",
-                    "record_id": "Código",
-                    "valor_sintetic": "Detalle / Hallazgo",
-                    "estat": "Estado"
-                })
-                st.dataframe(df_clin, use_container_width=True, hide_index=True)
+            # Selector de visita para plantilla dinámica + Continuidad clínica E12
+            visit_ids_avail = [vs["visit_id"] for vs in visits_list]
+            sel_visit_id = st.selectbox("Seleccionar Visita para Plantilla Clínica y Revisión de AE:", visit_ids_avail, key=f"prof_vis_{sel_p}")
+            tpl_data = svc.get_visit_capture_template(sel_p, sel_visit_id, service=None)
 
-            st.markdown("#### Registro del Curso Clínico Actual")
+            # BLOQUE ESCENARIO E12: Alertas de Continuidad Clínica (AE activos arrastrados vs Historial cerrado)
+            st.markdown("#### Continuidad Clínica entre Visitas (Escenario E12)")
+            c_act_ae, c_hist_ae = st.columns([1.3, 1])
+
+            with c_act_ae:
+                with st.container(border=True):
+                    st.markdown("**Alertas Activas (Pendientes de Revisión Obligatoria)**")
+                    active_items = tpl_data["active_clinical_items"]
+                    if not active_items:
+                        st.success("No hay eventos adversos (AE) ni medicaciones activas pendientes de revisión.")
+                    else:
+                        for item in active_items:
+                            rec_id = item.get("record_id", "REC")
+                            st.warning(
+                                f"**{rec_id}** ({item.get('tipus', 'AE')} · Visita {item.get('visit_id', '-')}) — "
+                                f"Estado: **{item.get('estat')}**\n\n{item.get('valor_sintetic', '')}"
+                            )
+                            rc1, rc2 = st.columns([2, 1])
+                            rev_note = rc1.text_input("Nota de seguimiento:", key=f"rev_note_{sel_p}_{rec_id}", placeholder="Ej. Resuelto sin secuelas")
+                            if rc2.button("Cerrar (TANCAT)", key=f"close_ae_{sel_p}_{rec_id}", type="primary"):
+                                svc.update_clinical_record_status(selected_res_id, sel_p, rec_id, "TANCAT", review_note=rev_note)
+                                st.rerun()
+
+            with c_hist_ae:
+                with st.container(border=True):
+                    st.markdown("**Historial Cerrado / Registrado (Preservado)**")
+                    closed_items = tpl_data["closed_clinical_history"]
+                    if not closed_items:
+                        st.caption("Sin registros cerrados previos.")
+                    else:
+                        df_closed = pd.DataFrame(closed_items)
+                        cols_show = [c for c in ["visit_id", "tipus", "record_id", "valor_sintetic", "estat"] if c in df_closed.columns]
+                        st.dataframe(df_closed[cols_show], use_container_width=True, hide_index=True)
+
+            # PLANTILLAS DINÁMICAS DESDE PROTOCOL.YAML (Sección 06.03)
+            st.markdown(f"#### Plantilla Dinámica de Recogida Clínica — Visita {sel_visit_id}")
             with st.container(border=True):
-                st.markdown("**1. Resumen de Procedimientos del Paciente**")
-                p_appts = w.active(sel_p)
-                proc_cols = st.columns(3)
-                for idx, a in enumerate(p_appts):
-                    act_name = proto.activities[a.act].name
-                    proc_cols[idx % 3].markdown(
-                        f"**{a.visit} · {act_name}** &nbsp; {status_pill(a.status)}<br><small>{fmt_date(a.start)} · {fmt_hm(a.start)}</small>",
-                        unsafe_allow_html=True
-                    )
+                tpl_by_srv = tpl_data["templates_by_service"]
+                if not tpl_by_srv:
+                    st.info(f"No hay actividades configuradas en `capture` de `protocol.yaml` para la visita {sel_visit_id}.")
+                else:
+                    # Priorizar el servicio del profesional activo si existe en la visita
+                    srv_keys = list(tpl_by_srv.keys())
+                    default_srv_idx = srv_keys.index(prof_service) if prof_service in srv_keys else 0
+                    sel_tpl_srv = st.selectbox("Servicio / Plantilla de especialidad:", srv_keys, index=default_srv_idx, key=f"tpl_srv_{sel_p}_{sel_visit_id}")
 
-                st.divider()
-                st.markdown("**2. Revisión de Seguridad y Valoración Médica**")
-                col_f1, col_f2 = st.columns(2)
-                safety_check = col_f1.selectbox(
-                    "Estado de revisión de seguridad previa (RM / PET / Analítica):",
-                    [
-                        "Pendiente de revisar neuroimagen antes de siguiente dosis",
-                        "Revisado: Sin hallazgos de seguridad (Apto para continuar)",
-                        "Revisado: Hallazgo leve en seguimiento (Requiere control)"
-                    ],
-                    key=f"saf_{sel_p}"
-                )
-                ae_status = col_f2.selectbox(
-                    "Eventos Adversos (AE) activos:",
-                    [
-                        "Sin eventos adversos activos reportados",
-                        "Cefalea leve / fatiga post-infusión (En seguimiento)",
-                        "Otro evento adverso registrado (Ver observaciones)"
-                    ],
-                    key=f"ae_{sel_p}"
-                )
-                obs_clinica = st.text_input(
-                    "Observaciones clínicas de la visita (opcional):",
-                    value="Paciente estable, buena tolerancia al protocolo.",
-                    key=f"obs_{sel_p}"
-                )
-
-                if st.button("Validar y Guardar Curso Clínico", type="primary", key=f"save_clin_{sel_p}"):
-                    structured_note = (
-                        f"Seguridad: {safety_check} | Eventos Adversos: {ae_status} | Observaciones: {obs_clinica}"
-                    )
-                    svc.save_clinical_note(selected_res_id, sel_p, structured_note)
-                    st.session_state[f"last_clin_{sel_p}"] = {
-                        "author": res_obj.name,
-                        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                        "safety": safety_check,
-                        "ae": ae_status,
-                        "obs": obs_clinica,
-                    }
-                    st.success("Curso clínico validado y guardado en formato estructurado.")
-
-            if f"last_clin_{sel_p}" in st.session_state:
-                nc = st.session_state[f"last_clin_{sel_p}"]
-                st.info(
-                    f"**Último Curso Clínico Validado** *(por {nc['author']} el {nc['updated_at']})*\n\n"
-                    f"- **Seguridad:** {nc['safety']}\n"
-                    f"- **Eventos Adversos:** {nc['ae']}\n"
-                    f"- **Observaciones:** {nc['obs']}"
-                )
+                    for act_tpl in tpl_by_srv[sel_tpl_srv]:
+                        act_id = act_tpl["activity_id"]
+                        st.markdown(f"**Actividad {act_id}: {act_tpl['activity_name']}** ({act_tpl['appt_id']}) &nbsp; {status_pill(act_tpl['status'])}", unsafe_allow_html=True)
+                        captured_vals = {}
+                        f_cols = st.columns(max(1, min(3, len(act_tpl["fields"]))))
+                        for f_idx, field_name in enumerate(act_tpl["fields"]):
+                            captured_vals[field_name] = f_cols[f_idx % len(f_cols)].text_input(
+                                f"{field_name}:",
+                                key=f"cap_{sel_p}_{sel_visit_id}_{act_id}_{field_name}"
+                            )
+                        new_ae_txt = st.text_input(
+                            "Registrar nuevo Evento Adverso (AE activo que se arrastrará a la siguiente visita, opcional):",
+                            key=f"new_ae_{sel_p}_{sel_visit_id}_{act_id}",
+                            placeholder="Dejar vacío si no hay nuevos eventos adversos"
+                        )
+                        if st.button(f"Validar y Guardar Plantilla ({act_id})", type="primary", key=f"btn_cap_{sel_p}_{sel_visit_id}_{act_id}"):
+                            saved = svc.submit_structured_visit_capture(
+                                selected_res_id, sel_p, sel_visit_id, act_id, captured_vals, new_ae_description=new_ae_txt
+                            )
+                            st.success(f"Registro {saved['record_id']} guardado en el historial clínico y persistido.")
+                            st.rerun()
 
     # --- PESTAÑA 3: AVISOS Y SOLICITUDES ---
     with tab_prof_inbox:
@@ -1153,9 +1154,7 @@ elif role == "Profesional":
                             st.caption(clean_text(r["detalle"]))
                             if r.get("resolucion"):
                                 st.caption(f"Respuesta Coordinación: {clean_text(r['resolucion'])}")
-# ==============================================================================
-# PANEL D: PARTICIPANTE (CITAS ≤48H, MÚLTIPLES FECHAS, BANDEJA Y PREFERENCIAS)
-# ==============================================================================
+
 # ==============================================================================
 # PANEL D: PARTICIPANTE (ORDEN CRONOLÓGICO, FILTROS EN CABECERA, CARGA 5 EN 5 Y FAQ ES)
 # ==============================================================================
@@ -1165,7 +1164,6 @@ elif role == "Participante":
     proto = w.protocols[p_obj.study]
     df_pac = pd.DataFrame(svc.get_visible_appointments(role, pid=selected_pid))
 
-    # Ordenar cronológicamente (primeras citas primero, últimas al final)
     if not df_pac.empty:
         sort_cols = ["Start_DT"] if "Start_DT" in df_pac.columns else ["Fecha", "Inicio"]
         df_pac = df_pac.sort_values(by=sort_cols, ascending=True).reset_index(drop=True)
@@ -1173,7 +1171,6 @@ elif role == "Participante":
     pac_notifs = get_actor_notifications("PID", selected_pid)
     pac_reqs = [r for r in svc.requests if r.get("pid") == selected_pid and r["id"].startswith("PAC-")]
 
-    # Diccionario de traducción al castellano para las pruebas del ensayo
     FAQ_ES_PRUEBAS = {
         "A01": ("Consentimiento informado", "Conversación inicial con el equipo médico para explicar el estudio y resolver dudas antes de comenzar."),
         "A02": ("Visita neurológica y revisión clínica", "Consulta con el neurólogo/a para revisar tu estado general, medicación habitual y posibles molestias."),
@@ -1199,7 +1196,6 @@ elif role == "Participante":
         col_citas, col_faq = st.columns([1.75, 1])
         with col_citas:
             with card("pac-citas"):
-                # Cabecera con título a la izquierda y filtros a la derecha a la misma altura
                 hdr_c1, hdr_c2, hdr_c3 = st.columns([1.35, 1, 1.1])
                 hdr_c1.subheader("Mis Próximas Citas")
 
@@ -1232,7 +1228,6 @@ elif role == "Participante":
                     if f_spec and spec_col:
                         df_pac_view = df_pac_view[df_pac_view[spec_col].isin(f_spec)]
 
-                # Control de lista paginada / carga progresiva de 5 en 5
                 filter_sig = f"{selected_pid}|{','.join(sorted(f_status))}|{','.join(sorted(f_spec))}"
                 if st.session_state.get("pac_list_sig") != filter_sig:
                     st.session_state["pac_list_sig"] = filter_sig
@@ -1247,7 +1242,6 @@ elif role == "Participante":
                     df_slice = df_pac_view.iloc[:visible_limit]
                     st.caption(f"Mostrando {len(df_slice)} de {total_citas} cita(s) ordenadas cronológicamente.")
 
-                    # Contenedor scrolleable para navegar las citas cargadas
                     with st.container(height=580, border=False):
                         for _, row in df_slice.iterrows():
                             ap_id = row["ID"]
@@ -1303,16 +1297,14 @@ elif role == "Participante":
                                         motivo_pac = st.text_input("Motivo (opcional):", key=f"mot_{ap_id}")
 
                                         if st.button("Enviar Solicitud", key=f"send_req_{ap_id}", type="primary"):
-                                            opciones = [f"- Opción 1: {d1.isoformat()} ({s1})"]
+                                            preferred_options = [(d1, s1)]
                                             if use_opt2:
-                                                opciones.append(f"- Opción 2: {d2.isoformat()} ({s2})")
+                                                preferred_options.append((d2, s2))
                                             if use_opt3:
-                                                opciones.append(f"- Opción 3: {d3.isoformat()} ({s3})")
-                                            combined_slots = "\n".join(opciones)
-                                            svc.request_patient_change(selected_pid, ap_id, d1, combined_slots, motivo_pac)
+                                                preferred_options.append((d3, s3))
+                                            svc.request_patient_change(selected_pid, ap_id, preferred_options, motivo_pac)
                                             st.rerun()
 
-                        # Al hacer scroll hasta el final de las 5 citas cargadas, botón para traer las siguientes 5
                         if visible_limit < total_citas:
                             restantes = min(5, total_citas - visible_limit)
                             if st.button(
@@ -1337,6 +1329,7 @@ elif role == "Participante":
                         st.write(f"• **{nombre_es}** ({act.dur} min): {desc_es}")
                 with st.expander("¿Cuándo puedo confirmar mi cita?"):
                     st.write("La confirmación de asistencia se habilita automáticamente 2 días (48 horas) antes de la fecha programada.")
+
     with tab_pac_inbox:
         col_n, col_s = st.columns(2)
         with col_n:
@@ -1398,48 +1391,14 @@ elif role == "Participante":
                     if not sel_days:
                         st.error("Debes seleccionar al menos un día disponible.")
                     else:
-                        s_min, e_min = hm2m(av_ini), hm2m(av_fin)
-                        new_map = {wd: [(s_min, e_min)] for wd in sel_days}
-                        w.avail[selected_pid] = new_map
-
-                        conflicts = [
-                            ap for ap in w.active(selected_pid)
-                            if ap.status != "COMPLETED" and ap.start >= w.now and (
-                                    iso_wd(ap.day) not in new_map or (ap.start % DAY) < s_min or (ap.end % DAY) > e_min
-                            )
-                        ]
-                        days_txt = ", ".join(DAYS_ES[d] for d in sorted(sel_days))
-                        days_ca = " i ".join(DAYS_CA_REV[d] for d in sorted(sel_days))
-
+                        conflicts = svc.update_patient_availability(selected_pid, sel_days, av_ini, av_fin)
                         if conflicts:
                             c_list = ", ".join(f"{a.id} ({fmt_date(a.start)})" for a in conflicts)
-                            req_id = f"AVAIL-{len(svc.requests)+1:03d}"
-                            svc.requests.insert(
-                                0,
-                                {
-                                    "id": req_id,
-                                    "tipo": "CAMBIO DISPONIBILIDAD PARTICIPANTE (CON CONFLICTO)",
-                                    "status": "PENDIENTE",
-                                    "created_at": fmt_hm(w.now),
-                                    "pid": selected_pid,
-                                    "appt_id": conflicts[0].id,
-                                    "detalle": f"{selected_pid} actualizó disponibilidad a {days_txt} ({av_ini}-{av_fin}). Choca con {len(conflicts)} cita(s): {c_list}.",
-                                    "scenario": {
-                                        "scenario_id": req_id,
-                                        "type": "LIMIT_AVAILABILITY",
-                                        "target_id": selected_pid,
-                                        "trigger_at": f"{fmt_date(w.now)}T{fmt_hm(w.now)}",
-                                        "accio": f"només {days_ca} {av_ini}-{av_fin}",
-                                    },
-                                },
-                            )
-                            svc.log_event("Participante", selected_pid, "Actualización Disponibilidad", f"{days_txt} ({av_ini}-{av_fin}). Conflictos: {len(conflicts)}")
                             st.warning(
                                 f"Disponibilidad guardada. {len(conflicts)} cita(s) ({c_list}) quedan fuera de tu nuevo horario "
                                 "y se ha notificado a Coordinación para reprogramarlas."
                             )
                         else:
-                            svc.log_event("Participante", selected_pid, "Actualización Disponibilidad", f"{days_txt} ({av_ini}-{av_fin}). Sin conflictos.")
                             st.success("Disponibilidad horaria actualizada sin conflictos.")
 
         with col_pref:
@@ -1467,34 +1426,5 @@ elif role == "Participante":
                 )
 
                 if st.button("Guardar Preferencias de Visita", type="primary"):
-                    old_pref = p_obj.preference
-                    p_obj.preference = new_pref
-                    p_obj.companion = new_companion
-                    p_obj.attrs["nota_preferencia"] = extra_pref_note
-
-                    future_prop = [a for a in w.active(selected_pid) if a.status == "PROPOSED" and a.start > w.now]
-                    if future_prop:
-                        req_id = f"PREF-{len(svc.requests)+1:03d}"
-                        svc.requests.insert(
-                            0,
-                            {
-                                "id": req_id,
-                                "tipo": "ACTUALIZACIÓN DE PREFERENCIAS (PARTICIPANTE)",
-                                "status": "PENDIENTE",
-                                "created_at": fmt_hm(w.now),
-                                "pid": selected_pid,
-                                "appt_id": future_prop[0].id,
-                                "preferencia_paciente": f"- Preferencia: {new_pref}\n- Acompañante: {'Sí' if new_companion else 'No'}\n- Nota: {extra_pref_note or 'Ninguna'}",
-                                "detalle": f"El participante {selected_pid} actualizó sus preferencias de visita ('{new_pref}').",
-                                "scenario": {
-                                    "scenario_id": req_id,
-                                    "type": "CANCEL_APPOINTMENT",
-                                    "target_id": selected_pid,
-                                    "reference": future_prop[0].id,
-                                    "trigger_at": f"{fmt_date(w.now)}T{fmt_hm(w.now)}",
-                                    "accio": f"Reoptimizar según nueva preferencia de {selected_pid}: {new_pref}",
-                                },
-                            },
-                        )
-                    svc.log_event("Participante", selected_pid, "Cambio Preferencias Visita", f"'{old_pref}' -> '{new_pref}' | Acompañante: {'Sí' if new_companion else 'No'}")
+                    svc.update_patient_preferences(selected_pid, new_pref, new_companion, extra_pref_note)
                     st.success("Preferencias de visita actualizadas y sincronizadas con Coordinación.")

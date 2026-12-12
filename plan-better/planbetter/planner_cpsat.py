@@ -246,7 +246,9 @@ def _solve_joint_cpsat(
                 model.Add(day_vars[(v.id, a)] <= d0_var + v.dmax)
 
                 if a in r_rules.get("fixed_day", {}):
-                    model.Add(day_vars[(v.id, a)] == d0_var + int(r_rules["fixed_day"][a]))
+                    raw_fd = str(r_rules["fixed_day"][a]).strip().upper()
+                    offset_d0 = 0 if raw_fd in ("D0", "D+0", "0") else int(raw_fd.replace("D", "").replace("+", ""))
+                    model.Add(day_vars[(v.id, a)] == d0_var + offset_d0)
 
                 for p_type, prev_a in preds.get(a, []):
                     act_prev = proto.activities[prev_a]
