@@ -5,13 +5,6 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from streamlit import config as _st_config
-
-_st_config.set_option("theme.base", "light")
-_st_config.set_option("theme.primaryColor", "#0B2A4A")
-_st_config.set_option("theme.backgroundColor", "#F2F5F9")
-_st_config.set_option("theme.secondaryBackgroundColor", "#FFFFFF")
-_st_config.set_option("theme.textColor", "#091E36")
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 if ROOT not in sys.path:
@@ -29,8 +22,8 @@ st.markdown(
     """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-:root{
-  color-scheme: light !important;
+
+:root {
   --navy: #0B2A4A;
   --navy-deep: #071D34;
   --navy2: #13426B;
@@ -41,243 +34,191 @@ st.markdown(
   --ink: #091E36;
   --ink-soft: #1E3A5F;
 }
-html, body, .stApp, [class*="css"]{
-  font-family: 'Inter','Segoe UI',system-ui,-apple-system,sans-serif;
-  color: var(--ink);
-}
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"]{
-  background: var(--bg) !important;
-}
-.block-container{ padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1440px; }
-footer, #MainMenu, [data-testid="stDecoration"], [data-testid="stToolbar"]{ display: none !important; }
-header[data-testid="stHeader"]{ background: transparent; }
 
-/* Titulares y etiquetas */
-h1,h2,h3,h4,h5,h6{ color: var(--ink) !important; font-weight: 700; letter-spacing: -0.01em; }
-.stApp [data-testid="stWidgetLabel"] p,
-.stApp [data-testid="stWidgetLabel"] label{
-  color: var(--ink) !important; font-weight: 600 !important; opacity: 1 !important;
+html, body, .stApp, [class*="css"] {
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
-.stApp [data-testid="stCaptionContainer"] p, .stApp small{
-  color: var(--ink-soft) !important; opacity: 1 !important;
+
+.block-container {
+  padding-top: 1.6rem;
+  padding-bottom: 3rem;
+  max-width: 1440px;
+}
+
+footer, #MainMenu, [data-testid="stDecoration"], [data-testid="stToolbar"] {
+  display: none !important;
+}
+
+header[data-testid="stHeader"] {
+  background: transparent;
 }
 
 /* Cabecera principal */
-.pb-header{
+.pb-header {
   background: linear-gradient(100deg, var(--navy-deep) 0%, var(--navy2) 100%) !important;
-  border-radius: 12px; padding: 22px 28px; margin: 0 0 20px 0;
-  display: flex; justify-content: space-between; align-items: center; gap: 24px;
+  border-radius: 12px;
+  padding: 22px 28px;
+  margin: 0 0 20px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
 }
-.pb-header .pb-title, .pb-header .pb-meta b{ color: #FFFFFF !important; }
-.pb-header .pb-title{ font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
-.pb-header .pb-sub, .pb-header .pb-meta{ color: #E2ECF5 !important; font-size: .9rem; margin-top: 4px; }
-.pb-header .pb-meta{ text-align: right; font-size: .78rem; line-height: 1.5; white-space: nowrap; }
-
-/* Barra lateral */
-[data-testid="stSidebar"], [data-testid="stSidebar"] > div{
-  background: #FFFFFF !important; border-right: 1px solid var(--line);
-}
-.pb-brand{ padding: 2px 0 14px 0; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
-.pb-brand .t{ font-weight: 700; font-size: 1.22rem; color: var(--ink) !important; }
-.pb-brand .s{ font-size: .8rem; color: var(--ink-soft) !important; margin-top: 2px; font-weight: 500; }
-.pb-clock{
-  display: flex; flex-direction: column; background: #EEF3F8; border: 1px solid var(--line);
-  border-radius: 8px; padding: 9px 12px; margin-bottom: 10px;
-}
-.pb-clock span{ font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft) !important; font-weight: 700; }
-.pb-clock b{ font-size: .98rem; color: var(--ink) !important; font-weight: 700; }
-
-/* 1. PESTAÑAS (forzar color oscuro en TODOS los elementos hijos de tabs inactivos) */
-.stTabs [data-baseweb="tab-list"]{
-  gap: 6px; border-bottom: 2px solid var(--line) !important; background: transparent !important;
-}
-.stTabs [data-baseweb="tab"],
-.stTabs [data-baseweb="tab"] *,
-.stTabs button[role="tab"],
-.stTabs button[role="tab"] *{
-  color: #1E3A5F !important;
-  opacity: 1 !important;
-}
-.stTabs [data-baseweb="tab"]:hover *,
-.stTabs button[role="tab"]:hover *{
-  color: var(--teal) !important;
-}
-.stTabs [aria-selected="true"],
-.stTabs [aria-selected="true"] *,
-.stTabs button[role="tab"][aria-selected="true"],
-.stTabs button[role="tab"][aria-selected="true"] *{
-  color: #091E36 !important;
-  font-weight: 700 !important;
-}
-.stTabs [data-baseweb="tab-highlight"]{
-  background-color: var(--teal) !important; height: 3px !important;
-}
-
-/* 2. INPUTS, DATE_INPUT, SELECTBOX Y MULTISELECT (fondo blanco puro en toda la caja) */
-.stApp [data-baseweb="input"],
-.stApp [data-baseweb="input"] > div,
-.stApp [data-baseweb="base-input"],
-.stApp [data-baseweb="select"],
-.stApp [data-baseweb="select"] > div,
-.stApp [data-baseweb="select"] > div > div,
-.stApp [data-testid="stDateInput"] > div,
-.stApp [data-testid="stDateInput"] > div > div,
-.stApp input, .stApp textarea{
-  background-color: #FFFFFF !important;
-  color: var(--ink) !important;
-  border-color: #94A3B8 !important;
-  border-radius: 8px !important;
-}
-.stApp [data-baseweb="select"] *,
-.stApp [data-baseweb="input"] *,
-.stApp [data-testid="stDateInput"] *{
-  color: var(--ink) !important;
-}
-.stApp input::placeholder,
-.stApp [data-baseweb="select"] [aria-hidden="true"]{
-  color: #475569 !important;
-  opacity: 1 !important;
-}
-.stApp [data-baseweb="select"] svg,
-.stApp [data-testid="stDateInput"] svg{
-  fill: var(--ink) !important;
-  color: var(--ink) !important;
-}
-/* Tags seleccionados en multiselect */
-.stApp [data-baseweb="tag"]{ background-color: var(--navy) !important; }
-.stApp [data-baseweb="tag"] *, .stApp [data-baseweb="tag"] svg{ color: #FFFFFF !important; fill: #FFFFFF !important; }
-
-/* 3. POPOVER DEL CALENDARIO (date_input) Y MENÚS DESPLEGABLES ABIERTOS */
-[data-baseweb="popover"],
-[data-baseweb="popover"] > div,
-[data-baseweb="menu"],
-[data-baseweb="calendar"],
-[data-baseweb="calendar"] > div,
-[data-baseweb="calendar"] [role="grid"],
-[data-baseweb="calendar"] [role="row"],
-ul[role="listbox"]{
-  background-color: #FFFFFF !important;
-  color: var(--ink) !important;
-  border-color: var(--line) !important;
-}
-[data-baseweb="calendar"] *,
-[data-baseweb="menu"] li,
-ul[role="listbox"] li{
-  color: var(--ink) !important;
-}
-[data-baseweb="calendar"] svg{
-  fill: var(--ink) !important;
-  color: var(--ink) !important;
-}
-/* Días dentro de un rango seleccionado en el calendario */
-[data-baseweb="calendar"] [aria-selected="true"]{
-  background-color: #DCEBFA !important;
-  color: #091E36 !important;
-}
-/* Día de inicio y fin del rango seleccionado */
-[data-baseweb="calendar"] [aria-selected="true"] > div{
-  background-color: var(--navy) !important;
+.pb-header .pb-title, .pb-header .pb-meta b {
   color: #FFFFFF !important;
 }
-ul[role="listbox"] li:hover, [data-baseweb="menu"] li:hover{
-  background-color: #E8F1FA !important;
+.pb-header .pb-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.pb-header .pb-sub, .pb-header .pb-meta {
+  color: #E2ECF5 !important;
+  font-size: .9rem;
+  margin-top: 4px;
+}
+.pb-header .pb-meta {
+  text-align: right;
+  font-size: .78rem;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
-/* ALERTAS (st.info, st.success, st.warning, st.error) */
-[data-testid="stAlert"],
-[data-testid="stAlert"] > div,
-div[role="alert"],
-div[role="alert"] > div{
-  background-color: #E8F1FA !important;
-  border-color: #93C5FD !important;
-  border-radius: 8px !important;
+/* Barra lateral */
+.pb-brand {
+  padding: 2px 0 14px 0;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 14px;
 }
-[data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] strong, [data-testid="stAlert"] li,
-div[role="alert"] p, div[role="alert"] span, div[role="alert"] strong{
-  color: #091E36 !important;
-  opacity: 1 !important;
+.pb-brand .t {
+  font-weight: 700;
+  font-size: 1.22rem;
+  color: var(--ink) !important;
 }
-[data-testid="stAlert"] svg, div[role="alert"] svg{
-  fill: #0B2A4A !important;
-  color: #0B2A4A !important;
+.pb-brand .s {
+  font-size: .8rem;
+  color: var(--ink-soft) !important;
+  margin-top: 2px;
+  font-weight: 500;
 }
-[data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]),
-[data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) > div{
-  background-color: #E6F6EE !important; border-color: #6EE7B7 !important;
+.pb-clock {
+  display: flex;
+  flex-direction: column;
+  background: #EEF3F8;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
 }
-[data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) p,
-[data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) strong{
-  color: #064E3B !important;
+.pb-clock span {
+  font-size: .68rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--ink-soft) !important;
+  font-weight: 700;
 }
-[data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]),
-[data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]) > div{
-  background-color: #FEF5E3 !important; border-color: #FCD34D !important;
-}
-[data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]) p,
-[data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]) strong{
-  color: #78350F !important;
-}
-[data-testid="stAlert"]:has([data-testid="stAlertContentError"]),
-[data-testid="stAlert"]:has([data-testid="stAlertContentError"]) > div{
-  background-color: #FDECEC !important; border-color: #FCA5A5 !important;
-}
-[data-testid="stAlert"]:has([data-testid="stAlertContentError"]) p,
-[data-testid="stAlert"]:has([data-testid="stAlertContentError"]) strong{
-  color: #7F1D1D !important;
+.pb-clock b {
+  font-size: .98rem;
+  color: var(--ink) !important;
+  font-weight: 700;
 }
 
 /* Métricas */
-[data-testid="stMetric"]{
-  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-  padding: 14px 16px; box-shadow: 0 1px 2px rgba(9,30,54,.05);
+[data-testid="stMetric"] {
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  box-shadow: 0 1px 2px rgba(9, 30, 54, .05);
 }
-[data-testid="stMetricLabel"] p{
-  font-size: .72rem; text-transform: uppercase; letter-spacing: .05em;
-  color: var(--ink-soft) !important; font-weight: 700;
-}
-[data-testid="stMetricValue"]{ color: var(--ink) !important; font-weight: 700; }
 
-/* Botones */
-.stButton > button{
-  border-radius: 8px; font-weight: 600; border: 1px solid #94A3B8;
-  background: #FFFFFF !important; color: var(--ink) !important;
+/* Botones primarios y secundarios */
+.stButton > button[kind="primary"], button[data-testid="stBaseButton-primary"] {
+  background-color: var(--navy) !important;
+  border-color: var(--navy) !important;
+  color: #FFFFFF !important;
 }
-.stButton > button p{ color: var(--ink) !important; }
-.stButton > button:hover{ border-color: var(--teal) !important; background: #F0F7FC !important; }
-.stButton > button[kind="primary"], button[data-testid="stBaseButton-primary"]{
-  background: var(--navy) !important; border-color: var(--navy) !important; color: #FFFFFF !important;
+.stButton > button[kind="primary"] *, button[data-testid="stBaseButton-primary"] * {
+  color: #FFFFFF !important;
+  fill: #FFFFFF !important;
 }
-.stButton > button[kind="primary"] p, button[data-testid="stBaseButton-primary"] p{
+.stButton > button:disabled {
+  background-color: #E2E8F0 !important;
+  border-color: #CBD5E1 !important;
+  opacity: 0.85 !important;
+}
+.stButton > button:disabled * {
+  color: #475569 !important;
+}
+
+/* Tags seleccionados en multiselect: texto e icono blancos sobre el primaryColor */
+.stApp [data-baseweb="tag"] span,
+.stApp [data-baseweb="tag"] span span {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+.stApp [data-baseweb="tag"] svg {
+  fill: #FFFFFF !important;
   color: #FFFFFF !important;
 }
 
+/* Alertas limpias sin doble recuadro */
+[data-testid="stAlert"] > div {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
 /* Expanders */
-[data-testid="stExpander"]{
-  background: #FFFFFF !important; border: 1px solid #94A3B8 !important; border-radius: 10px;
+[data-testid="stExpander"] {
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }
-.stApp [data-testid="stExpander"] summary{
-  background: #EEF3F8 !important; color: var(--ink) !important; font-weight: 600;
+[data-testid="stExpander"] summary {
+  background-color: #EEF3F8;
+  color: var(--ink);
 }
-.stApp [data-testid="stExpander"] summary p{ color: var(--ink) !important; }
 
 /* Pills, clave-valor y tarjetas */
-.pb-pill{
-  display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .7rem; font-weight: 700;
-  letter-spacing: .04em; text-transform: uppercase; border: 1px solid transparent;
+.pb-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
 }
-.pb-info{ background: #DCEBFA; color: #093B6B !important; border-color: #9CC2E6; }
-.pb-ok{ background: #DCF4E8; color: #064E3B !important; border-color: #6EE7B7; }
-.pb-warn{ background: #FEF0D0; color: #78350F !important; border-color: #FCD34D; }
-.pb-bad{ background: #FDE2E2; color: #7F1D1D !important; border-color: #FCA5A5; }
-.pb-muted{ background: #E2E8F0; color: #091E36 !important; border-color: #CBD5E1; }
+.pb-info { background: #DCEBFA; color: #093B6B !important; border-color: #9CC2E6; }
+.pb-ok { background: #DCF4E8; color: #064E3B !important; border-color: #6EE7B7; }
+.pb-warn { background: #FEF0D0; color: #78350F !important; border-color: #FCD34D; }
+.pb-bad { background: #FDE2E2; color: #7F1D1D !important; border-color: #FCA5A5; }
+.pb-muted { background: #E2E8F0; color: #091E36 !important; border-color: #CBD5E1; }
 
-.pb-kv-label{ font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #1E3A5F !important; font-weight: 700; margin-bottom: 2px; }
-.pb-kv-val{ font-size: .98rem; color: #091E36 !important; font-weight: 600; line-height: 1.35; }
-.stApp code{ background: #E2E8F0 !important; color: #091E36 !important; font-weight: 600; padding: 2px 6px; border-radius: 4px; }
+.pb-kv-label {
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--ink-soft) !important;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.pb-kv-val {
+  font-size: .98rem;
+  color: var(--ink) !important;
+  font-weight: 600;
+  line-height: 1.35;
+}
 
-[class*="st-key-pb-card"]{
-  background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px;
-  padding: 20px 22px 18px; box-shadow: 0 1px 3px rgba(9,30,54,.07); margin-bottom: 14px;
+[class*="st-key-pb-card"] {
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px 22px 18px;
+  box-shadow: 0 1px 3px rgba(9, 30, 54, .07);
+  margin-bottom: 14px;
 }
 </style>
 """,
@@ -338,8 +279,8 @@ def page_header(title: str, subtitle: str = ""):
 def style_fig(fig):
     fig.update_layout(
         template="plotly_white",
-        font=dict(family="Inter, Segoe UI, sans-serif", size=12, color="#0B2A4A"),
-        title=dict(font=dict(size=15, color="#0B2A4A")),
+        font=dict(family="Inter, Segoe UI, sans-serif", size=12, color="#091E36"),
+        title=dict(font=dict(size=15, color="#091E36")),
         margin=dict(l=8, r=8, t=48, b=8),
         legend_title_text="",
         paper_bgcolor="rgba(0,0,0,0)",
@@ -401,6 +342,49 @@ def get_actor_notifications(target_type: str, target_id: str) -> list[dict]:
                 },
             )
     return items
+
+
+def run_safe_noshow_evaluation(ap_id: str):
+    """Prepara y evalúa un No-Show desplazando citas pasadas al presente simulado para evitar ordinal <= 0."""
+    w_noshow = w.copy()
+    ap_target = w_noshow.appts[ap_id]
+
+    dur = ap_target.end - ap_target.start
+    ap_target.status = "PROPOSED"
+    ap_target.start = w_noshow.now
+    ap_target.end = w_noshow.now + dur
+
+    p_obj = w_noshow.participants[ap_target.pid]
+    today_str = fmt_date(w_noshow.now)
+    for k in ("screening_date", "start_date", "enrollment_date", "data_inici", "anchor_date"):
+        if k in p_obj.attrs and isinstance(p_obj.attrs[k], str) and p_obj.attrs[k] < today_str:
+            p_obj.attrs[k] = today_str
+
+    for other_ap in list(w_noshow.appts.values()):
+        if (
+                other_ap.pid == ap_target.pid
+                and other_ap.id != ap_id
+                and other_ap.status == "CONFIRMED"
+                and other_ap.start >= w_noshow.now
+        ):
+            other_ap.status = "PROPOSED"
+
+    act_name = w.protocols[ap_target.study].activities[ap_target.act].name
+    sc_noshow = {
+        "scenario_id": f"NOSHOW_{ap_id}",
+        "type": "CANCEL_APPOINTMENT",
+        "target_id": ap_target.pid,
+        "reference": ap_id,
+        "trigger_at": f"{today_str}T{fmt_hm(w_noshow.now)}",
+        "accio": f"Incomparecencia (No-Show) de {ap_target.pid} en {ap_id} ({act_name}). Recálculo de prueba y citas dependientes.",
+    }
+    svc.log_event(
+        "Coordinación",
+        "Coord. Principal",
+        "No-Show Reportado",
+        f"{ap_target.pid} no asistió a {ap_id} ({fmt_date(w.appts[ap_id].start)}). Calculando alternativas.",
+    )
+    return svc.evaluate_scenario(sc_noshow)
 
 
 # Sincronizar al arrancar la vista
@@ -479,14 +463,22 @@ st.sidebar.divider()
 st.sidebar.caption("Persistencia SQLite activa")
 if st.sidebar.button("Resetear Demo a Estado Inicial", use_container_width=True):
     svc.reset_demo()
-    for k in ("active_incident_res", "active_req_id", "sim_panel_res", "noshow_incident_res", "last_applied_msg", "ui_notifs"):
+    for k in (
+            "active_incident_res",
+            "active_req_id",
+            "sim_panel_res",
+            "noshow_incident_res",
+            "noshow_selected_appt",
+            "last_applied_msg",
+            "ui_notifs",
+    ):
         st.session_state.pop(k, None)
     st.rerun()
 
 
 def render_incident_result(res, source_request_id: str = None, state_key_to_clear: str = "active_incident_res"):
     """Renderiza el resultado de evaluación del motor con comparativa de métricas y confirmación."""
-    st.markdown(f"#### Diagnóstico del Motor (`{res.scenario['scenario_id']}`)")
+    st.markdown(f"#### Diagnóstico del Motor ({res.scenario['scenario_id']})")
     for n in res.notes:
         st.caption(f"• {clean_text(n)}")
 
@@ -495,11 +487,11 @@ def render_incident_result(res, source_request_id: str = None, state_key_to_clea
             st.dataframe(pd.DataFrame(res.affected), use_container_width=True)
 
     if res.capacity_alert:
-        st.error(f"**ALERTA DE CAPACIDAD:** {res.capacity_alert['message']}")
-        st.caption(res.capacity_alert["no_automatic_changes"])
+        st.error(f"**ALERTA DE CAPACIDAD:** {clean_text(res.capacity_alert['message'])}")
+        st.caption(clean_text(res.capacity_alert["no_automatic_changes"]))
 
     if not res.alternatives:
-        st.warning("No se han podido generar alternativas automáticamente.")
+        st.warning("No se han podido generar alternativas automáticamente dentro de la ventana permitida.")
         return
 
     cols = st.columns(len(res.alternatives))
@@ -528,14 +520,17 @@ def render_incident_result(res, source_request_id: str = None, state_key_to_clea
                         st.caption(f"• {c['pid']} {c['visit']}/{c['act']}: {old_s} → {new_s}{conf_tag}")
 
                 for pid_f, fail in alt.failures.items():
-                    st.caption(f"Motivo: {fail.text()}")
+                    try:
+                        fail_msg = clean_text(fail.text())
+                    except ValueError:
+                        fail_msg = f"Sin franja válida para {pid_f} dentro de la ventana legal del protocolo."
+                    st.caption(f"Motivo: {fail_msg}")
 
                 if alt.feasible:
                     btn_key = f"apply_{state_key_to_clear}_{res.scenario['scenario_id']}_{alt.key}_{idx}"
                     if st.button("Confirmar y Aplicar", key=btn_key, type="primary"):
                         svc.apply_reprogramming(res, alt.key, source_request_id=source_request_id)
 
-                        # Notificar a todos los participantes y profesionales afectados
                         for ch in alt.changes:
                             pid_ch = ch["pid"]
                             old_t = ch["old"]["start"] if ch["old"] else "Sin cita previa"
@@ -553,7 +548,14 @@ def render_incident_result(res, source_request_id: str = None, state_key_to_clea
                                 record_notification("RES", rid, f"Cambio en agenda de {pid_ch}", f"Cita modificada: {det} ({title}).", level="warning")
 
                         svc.persist()
-                        for k in (state_key_to_clear, "active_incident_res", "noshow_incident_res", "sim_panel_res", "active_req_id"):
+                        for k in (
+                                state_key_to_clear,
+                                "active_incident_res",
+                                "noshow_incident_res",
+                                "noshow_selected_appt",
+                                "sim_panel_res",
+                                "active_req_id",
+                        ):
                             st.session_state.pop(k, None)
                         st.session_state.last_applied_msg = (
                             f"**Reprogramación aplicada correctamente** ({res.scenario['scenario_id']} — *{title}*). "
@@ -563,7 +565,7 @@ def render_incident_result(res, source_request_id: str = None, state_key_to_clea
 
 
 # ==============================================================================
-# PANEL A: COORDINACIÓN (TORRE DE CONTROL)
+# PANEL A: COORDINACIÓN (TORRE DE CONTROL — 4 PESTAÑAS ORGANIZADAS)
 # ==============================================================================
 if role == "Coordinación":
     page_header("Torre de control", "Coordinación · agendas, capacidad, asistencia e incidencias de todos los estudios")
@@ -582,16 +584,14 @@ if role == "Coordinación":
     c4.metric("Alertas Proactivas (21d)", risk_count)
     c5.metric("Violaciones Protocolo", len(violations))
 
-    tab_cal, tab_req, tab_noshow, tab_forecast, tab_sim, tab_log = st.tabs([
-        "Calendario Global (Gantt)",
-        f"Bandeja Solicitudes ({pending_count})",
-        f"Control Asistencia / No-Show ({completed_count})",
-        f"Saturación y Ventanas ({risk_count})",
-        "Escenarios e Incidencias",
+    tab_cal, tab_ops, tab_cap_sim, tab_log = st.tabs([
+        "Calendario Global",
+        f"Bandeja y Asistencia ({pending_count})",
+        f"Capacidad y Simulación ({risk_count})",
         "Historial de Auditoría"
     ])
 
-    # --- TAB 1: GANTT CON CALENDARIO Y FILTRO DE PROFESIONAL ---
+    # --- TAB 1: CALENDARIO GLOBAL (GANTT) ---
     with tab_cal:
         with card("cal"):
             if not df_all.empty:
@@ -635,192 +635,225 @@ if role == "Coordinación":
                 else:
                     st.info("No hay citas que coincidan con los filtros seleccionados.")
 
-    # --- TAB 2: BANDEJA DE SOLICITUDES Y COLISIONES ---
-    with tab_req:
-        with card("req"):
-            st.subheader("Solicitudes de Participantes, Profesionales y Alertas de Sección")
-            if not svc.requests:
-                st.info("No hay solicitudes pendientes ni colisiones reportadas en este momento.")
-            else:
-                for req in svc.requests:
-                    with st.container(border=True):
-                        col_info, col_act = st.columns([3, 1.2])
-                        kind = {"PENDIENTE": "warn", "RESUELTA": "ok"}.get(req["status"], "bad")
-                        col_info.markdown(
-                            f"{pill(req['status'], kind)} &nbsp; **{req['tipo']}** &nbsp;·&nbsp; `{req['id']}` ({req['created_at']})",
-                            unsafe_allow_html=True,
-                        )
-                        col_info.write(clean_text(req["detalle"]))
-                        if req.get("preferencia_paciente"):
-                            col_info.info(f"**Opciones preferidas por el paciente:**\n{clean_text(req['preferencia_paciente'])}")
-                        if req.get("resolucion"):
-                            col_info.caption(f"Resolución: {clean_text(req['resolucion'])}")
+    # --- TAB 2: BANDEJA DE SOLICITUDES + CONTROL DE ASISTENCIA (NO-SHOW) ---
+    with tab_ops:
+        vista_ops = st.radio(
+            "Seleccionar flujo operativo:",
+            [
+                f"Bandeja de Solicitudes y Colisiones ({pending_count})",
+                f"Control de Asistencia / No-Shows ({completed_count} completadas)"
+            ],
+            horizontal=True
+        )
 
-                        if req["status"] == "PENDIENTE":
-                            if col_act.button("Calcular Reprogramación", key=f"sim_{req['id']}", type="primary"):
-                                st.session_state.active_incident_res = svc.evaluate_scenario(req["scenario"])
-                                st.session_state.active_req_id = req["id"]
+        if vista_ops.startswith("Bandeja"):
+            with card("req"):
+                st.subheader("Solicitudes de Participantes, Profesionales y Alertas de Sección")
+                if not svc.requests:
+                    st.info("No hay solicitudes pendientes ni colisiones reportadas en este momento.")
+                else:
+                    for req in svc.requests:
+                        with st.container(border=True):
+                            col_info, col_act = st.columns([3, 1.2])
+                            kind = {"PENDIENTE": "warn", "RESUELTA": "ok"}.get(req["status"], "bad")
+                            col_info.markdown(
+                                f"{pill(req['status'], kind)} &nbsp; **{req['tipo']}** &nbsp;·&nbsp; **{req['id']}** ({req['created_at']})",
+                                unsafe_allow_html=True,
+                            )
+                            col_info.write(clean_text(req["detalle"]))
+                            if req.get("preferencia_paciente"):
+                                col_info.info(f"**Opciones preferidas por el paciente:**\n{clean_text(req['preferencia_paciente'])}")
+                            if req.get("resolucion"):
+                                col_info.caption(f"Resolución: {clean_text(req['resolucion'])}")
 
-                            reject_reason = col_act.text_input("Motivo rechazo:", key=f"rej_txt_{req['id']}", placeholder="Ej. Fuera de ventana")
-                            if col_act.button("Rechazar Solicitud", key=f"rej_{req['id']}"):
-                                svc.reject_request(req["id"], reject_reason)
-                                req["resolucion"] = f"Rechazada: {reject_reason or 'Fuera de ventana del protocolo'}"
-                                if req.get("pid"):
-                                    record_notification("PID", req["pid"], f"Solicitud {req['id']} rechazada", req["resolucion"], level="error")
-                                if req.get("res_id"):
-                                    record_notification("RES", req["res_id"], f"Solicitud {req['id']} rechazada", req["resolucion"], level="error")
-                                st.session_state.pop("active_incident_res", None)
-                                st.rerun()
+                            if req["status"] == "PENDIENTE":
+                                is_selected_req = st.session_state.get("active_req_id") == req["id"]
+                                btn_lbl = "Alternativas calculadas (ver abajo)" if is_selected_req else "Calcular Reprogramación"
+                                if col_act.button(btn_lbl, key=f"sim_{req['id']}", type="primary", disabled=is_selected_req):
+                                    st.session_state.active_incident_res = svc.evaluate_scenario(req["scenario"])
+                                    st.session_state.active_req_id = req["id"]
+                                    st.rerun()
 
-            if "active_incident_res" in st.session_state:
-                st.divider()
-                render_incident_result(
-                    st.session_state.active_incident_res,
-                    st.session_state.get("active_req_id"),
-                    state_key_to_clear="active_incident_res"
+                                reject_reason = col_act.text_input("Motivo rechazo:", key=f"rej_txt_{req['id']}", placeholder="Ej. Fuera de ventana")
+                                if col_act.button("Rechazar Solicitud", key=f"rej_{req['id']}"):
+                                    svc.reject_request(req["id"], reject_reason)
+                                    req["resolucion"] = f"Rechazada: {reject_reason or 'Fuera de ventana del protocolo'}"
+                                    if req.get("pid"):
+                                        record_notification("PID", req["pid"], f"Solicitud {req['id']} rechazada", req["resolucion"], level="error")
+                                    if req.get("res_id"):
+                                        record_notification("RES", req["res_id"], f"Solicitud {req['id']} rechazada", req["resolucion"], level="error")
+                                    st.session_state.pop("active_incident_res", None)
+                                    st.session_state.pop("active_req_id", None)
+                                    st.rerun()
+
+                if "active_incident_res" in st.session_state:
+                    st.divider()
+                    render_incident_result(
+                        st.session_state.active_incident_res,
+                        st.session_state.get("active_req_id"),
+                        state_key_to_clear="active_incident_res"
+                    )
+
+        else:
+            with card("noshow"):
+                st.subheader("Registro de Citas Completadas y Gestión de Ausencias (No-Show)")
+                st.caption(
+                    "Las citas cuya fecha y hora ya han pasado respecto al reloj simulado pasan automáticamente a COMPLETED. "
+                    "Si un participante no asistió, márcalo aquí para recalcular esa prueba y sus citas posteriores dependientes."
                 )
 
-    # --- TAB 3: CONTROL DE ASISTENCIA / NO-SHOWS ---
-    with tab_noshow:
-        with card("noshow"):
-            st.subheader("Registro de Citas Completadas y Gestión de Ausencias (No-Show)")
-            st.caption(
-                "Las citas cuya fecha/hora ya ha pasado respecto al reloj simulado pasan automáticamente a COMPLETED. "
-                "Si un participante no asistió, márcalo aquí: se recalculará la prueba y también las citas posteriores "
-                "dependientes (incluso si ya estaban CONFIRMED, como una consulta médica tras un escáner)."
-            )
+                selected_ns_id = st.session_state.get("noshow_selected_appt")
+                if selected_ns_id:
+                    st.info(
+                        f"**Reprogramación de incomparecencia activa para la cita {selected_ns_id}.** "
+                        "Revisa y confirma una de las alternativas propuestas más abajo."
+                    )
 
-            df_comp = df_all[df_all["Estado"] == "COMPLETED"] if not df_all.empty else pd.DataFrame()
-            if df_comp.empty:
-                st.info("Aún no hay citas en estado COMPLETED. Usa '+2 días' o '+7 días' en la barra lateral para avanzar el reloj simulado.")
-            else:
-                for _, row in df_comp.iterrows():
-                    ap_id = row["ID"]
-                    with st.container(border=True):
-                        c_info, c_btn = st.columns([3.2, 1.3])
-                        c_info.markdown(f"**`{ap_id}` · {row['Participante']}** — {row['Actividad']} (Visita {row['Visita']})")
-                        c_info.caption(f"Fecha prevista: {row['Fecha']} ({row['Inicio']}-{row['Fin']}) · Recursos: {row['Recursos']}")
+                df_comp = df_all[df_all["Estado"] == "COMPLETED"] if not df_all.empty else pd.DataFrame()
+                if df_comp.empty:
+                    st.info("Aún no hay citas en estado COMPLETED. Usa '+2 días' o '+7 días' en la barra lateral para avanzar el reloj simulado.")
+                else:
+                    for _, row in df_comp.iterrows():
+                        ap_id = row["ID"]
+                        is_active_ns = (selected_ns_id == ap_id)
+                        with st.container(border=True):
+                            c_info, c_btn = st.columns([3.2, 1.4])
+                            c_info.markdown(f"**{ap_id} · {row['Participante']}** — {row['Actividad']} (Visita {row['Visita']})")
+                            c_info.caption(f"Fecha prevista: {row['Fecha']} ({row['Inicio']}-{row['Fin']}) · Recursos: {row['Recursos']}")
 
-                        if c_btn.button("No asistió (Reprogramar)", key=f"noshow_{ap_id}", type="primary"):
-                            if hasattr(svc, "evaluate_noshow"):
-                                st.session_state.noshow_incident_res = svc.evaluate_noshow(ap_id)
-                            else:
-                                w_noshow = w.copy()
-                                ap_target = w_noshow.appts[ap_id]
-                                ap_target.status = "PROPOSED"
-                                for other_ap in w_noshow.active(ap_target.pid):
-                                    if other_ap.id != ap_id and other_ap.start >= ap_target.start and other_ap.status == "CONFIRMED":
-                                        other_ap.status = "PROPOSED"
-
-                                sc_noshow = {
-                                    "scenario_id": f"NOSHOW_{ap_id}",
-                                    "type": "CANCEL_APPOINTMENT",
-                                    "target_id": ap_target.pid,
-                                    "reference": ap_id,
-                                    "trigger_at": f"{fmt_date(w.now)}T{fmt_hm(w.now)}",
-                                    "accio": f"Incomparecencia (No-Show) de {ap_target.pid} en {ap_id} ({row['Actividad']}). Recálculo de prueba y citas dependientes."
-                                }
-                                st.session_state.noshow_incident_res = svc.evaluate_scenario(sc_noshow)
-                                svc.log_event(
-                                    "Coordinación", "Coord. Principal", "No-Show Reportado",
-                                    f"{ap_target.pid} no asistió a {ap_id} ({row['Fecha']}). Calculando alternativas."
+                            if is_active_ns:
+                                c_btn.button(
+                                    "En revisión (ver abajo)",
+                                    key=f"noshow_{ap_id}",
+                                    disabled=True,
+                                    use_container_width=True
                                 )
+                            else:
+                                if c_btn.button(
+                                        "No asistió (Reprogramar)",
+                                        key=f"noshow_{ap_id}",
+                                        type="primary",
+                                        use_container_width=True
+                                ):
+                                    st.session_state.noshow_selected_appt = ap_id
+                                    try:
+                                        st.session_state.noshow_incident_res = run_safe_noshow_evaluation(ap_id)
+                                    except ValueError:
+                                        st.session_state.pop("noshow_selected_appt", None)
+                                        st.error(
+                                            f"La cita {ap_id} pertenece a una visita inicial cuya ventana legal ya ha vencido "
+                                            "respecto a la fecha simulada actual y no admite replanificación automática."
+                                        )
+                                    st.rerun()
 
-            if "noshow_incident_res" in st.session_state:
-                st.divider()
-                render_incident_result(st.session_state.noshow_incident_res, state_key_to_clear="noshow_incident_res")
+                if "noshow_incident_res" in st.session_state:
+                    st.divider()
+                    render_incident_result(st.session_state.noshow_incident_res, state_key_to_clear="noshow_incident_res")
 
-    # --- TAB 4: PREVISIÓN PROACTIVA DE SATURACIÓN Y VENTANAS ---
-    with tab_forecast:
-        st.subheader("Previsión Proactiva de Saturación y Ventanas (Próximos 21 días)")
-        col_f_res, col_f_win = st.columns(2)
+    # --- TAB 3: CAPACIDAD PROACTIVA + SIMULADOR DE ESCENARIOS ---
+    with tab_cap_sim:
+        vista_cap = st.radio(
+            "Seleccionar herramienta de planificación:",
+            [
+                f"Previsión de Saturación y Ventanas ({risk_count} alertas)",
+                "Simulador de Escenarios e Incidencias"
+            ],
+            horizontal=True
+        )
 
-        with col_f_res:
-            with card("f-res"):
-                st.markdown("#### Recursos al Límite de Capacidad (≥ 85%)")
-                if forecast_data["resource_risks"]:
-                    for rr in forecast_data["resource_risks"]:
-                        with st.container(border=True):
-                            st.warning(f"**{rr['recurso']}** ({rr['servicio']}) — Ocupación media: **{rr['ocupacion_pct']}%** (Pico: {rr['ocupacion_pico_pct']}% el {rr['dia_pico']})")
-                            st.caption(f"**Recomendación:** {clean_text(rr['recomendacion'])}")
-                    st.dataframe(pd.DataFrame(forecast_data["resource_risks"]), use_container_width=True)
-                else:
-                    st.success("Ningún recurso supera el 85% de ocupación en los próximos 21 días.")
+        if vista_cap.startswith("Previsión"):
+            col_f_res, col_f_win = st.columns(2)
 
-        with col_f_win:
-            with card("f-win"):
-                st.markdown("#### Participantes en Riesgo de Ventana (< 3 días de `dmax`)")
-                if forecast_data["window_risks"]:
-                    for wr in forecast_data["window_risks"]:
-                        with st.container(border=True):
-                            st.error(f"**{wr['pid']}** ({wr['visita']} - {wr['actividad']}) — Margen: **{wr['margen_dias']} día(s)**")
-                            st.caption(clean_text(wr["alerta"]))
-                    st.dataframe(pd.DataFrame(forecast_data["window_risks"]), use_container_width=True)
-                else:
-                    st.success("Todos los participantes tienen margen holgado respecto a sus ventanas legales.")
+            with col_f_res:
+                with card("f-res"):
+                    st.markdown("#### Recursos al Límite de Capacidad (≥ 85%)")
+                    st.caption("Salas, equipos o profesionales con alta ocupación en los próximos 21 días.")
+                    if forecast_data["resource_risks"]:
+                        for rr in forecast_data["resource_risks"]:
+                            with st.container(border=True):
+                                st.warning(
+                                    f"**{rr['recurso']}** ({rr['servicio']}) — Ocupación media: **{rr['ocupacion_pct']}%** "
+                                    f"(Pico: {rr['ocupacion_pico_pct']}% el {rr['dia_pico']})"
+                                )
+                                st.caption(f"**Recomendación:** {clean_text(rr['recomendacion'])}")
+                        st.dataframe(pd.DataFrame(forecast_data["resource_risks"]), use_container_width=True)
+                    else:
+                        st.success("Ningún recurso supera el 85% de ocupación en los próximos 21 días.")
 
-    # --- TAB 5: ESCENARIOS PRECARGADOS Y NUEVAS INCIDENCIAS ---
-    with tab_sim:
-        col_sc1, col_sc2 = st.columns(2)
+            with col_f_win:
+                with card("f-win"):
+                    st.markdown("#### Participantes Cerca de su Fecha Límite (< 3 días de margen)")
+                    st.caption("Pacientes cuya prueba está a menos de 3 días de superar el plazo máximo permitido por el protocolo.")
+                    if forecast_data["window_risks"]:
+                        for wr in forecast_data["window_risks"]:
+                            with st.container(border=True):
+                                st.error(f"**{wr['pid']}** ({wr['visita']} · {wr['actividad']}) — Margen restante: **{wr['margen_dias']} día(s)**")
+                                st.caption(clean_text(wr["alerta"]))
+                        st.dataframe(pd.DataFrame(forecast_data["window_risks"]), use_container_width=True)
+                    else:
+                        st.success("Todos los participantes tienen margen holgado respecto a sus ventanas del protocolo.")
 
-        with col_sc1:
-            with card("sc1"):
-                st.subheader("1. Escenarios de Prueba (`incidencies.csv`)")
-                if w.incidents:
-                    sc_map = {f"{s['scenario_id']} | {s['type']} ({s['target_id']}) - {s['accio'][:45]}...": s for s in w.incidents}
-                    sel_sc_lbl = st.selectbox("Seleccionar escenario precargado:", list(sc_map.keys()))
-                    sel_sc = sc_map[sel_sc_lbl]
-                    st.caption(f"**Detalle completo:** {sel_sc['accio']} | Trigger: `{sel_sc['trigger_at']}`")
-                    if st.button("Ejecutar Escenario", type="primary"):
-                        st.session_state.sim_panel_res = svc.evaluate_scenario(sel_sc)
-                else:
-                    st.info("No hay escenarios en incidencies.csv.")
+        else:
+            col_sc1, col_sc2 = st.columns(2)
 
-        with col_sc2:
-            with card("sc2"):
-                st.subheader("2. Registrar Nueva Incidencia Manual")
-                inc_type = st.selectbox("Tipo de incidencia:", [
-                    "BLOCK_RESOURCE", "CANCEL_APPOINTMENT", "RESULT_DELAY", "LIMIT_AVAILABILITY", "BLOCK_GROUP"
-                ])
-                new_sc = {"scenario_id": f"MANUAL_{len(svc.audit_log)+1}", "type": inc_type,
-                          "trigger_at": f"{fmt_date(w.now)}T{fmt_hm(w.now)}"}
+            with col_sc1:
+                with card("sc1"):
+                    st.subheader("1. Escenarios de Prueba (incidencies.csv)")
+                    if w.incidents:
+                        sc_map = {f"{s['scenario_id']} | {s['type']} ({s['target_id']}) - {s['accio'][:45]}...": s for s in w.incidents}
+                        sel_sc_lbl = st.selectbox("Seleccionar escenario precargado:", list(sc_map.keys()))
+                        sel_sc = sc_map[sel_sc_lbl]
+                        st.caption(f"**Detalle completo:** {sel_sc['accio']} · Trigger: {sel_sc['trigger_at']}")
+                        if st.button("Ejecutar Escenario", type="primary"):
+                            st.session_state.sim_panel_res = svc.evaluate_scenario(sel_sc)
+                    else:
+                        st.info("No hay escenarios en incidencies.csv.")
 
-                if inc_type == "BLOCK_RESOURCE":
-                    r_id = st.selectbox("Recurso:", sorted(w.resources.keys()), key="m_res")
-                    d_blk = st.date_input("Fecha:", value=date(2027, 1, 18), key="m_d")
-                    h_i = st.text_input("Inicio (HH:MM):", "08:00", key="m_hi")
-                    h_f = st.text_input("Fin (HH:MM):", "15:00", key="m_hf")
-                    new_sc.update({"target_id": r_id, "data_o_periode": d_blk.isoformat(), "inici": h_i, "fi": h_f,
-                                   "accio": f"Bloqueo manual de {r_id}"})
-                elif inc_type == "CANCEL_APPOINTMENT":
-                    ap_id = st.selectbox("Cita a cancelar:", sorted(w.appts.keys()), key="m_ap")
-                    new_sc.update({"target_id": w.appts[ap_id].pid, "reference": ap_id,
-                                   "accio": f"Cancelación manual de {ap_id}"})
-                elif inc_type == "RESULT_DELAY":
-                    p_id = st.selectbox("Participante:", sorted(w.participants.keys()), key="m_pid")
-                    act_id = st.selectbox("Actividad con informe:", ["A06", "A07", "A08"], key="m_act")
-                    d_delay = st.number_input("Días de retraso:", min_value=1, max_value=15, value=3)
-                    new_sc.update({"target_id": p_id, "reference": act_id,
-                                   "accio": f"Retraso de {d_delay} dies en informe {act_id}"})
-                elif inc_type == "LIMIT_AVAILABILITY":
-                    p_id = st.selectbox("Participante:", sorted(w.participants.keys()), key="m_pid2")
-                    txt_av = st.text_input("Nueva disponibilidad (en catalán):", "només dilluns i dimecres 09:00-13:00")
-                    new_sc.update({"target_id": p_id, "accio": txt_av})
-                elif inc_type == "BLOCK_GROUP":
-                    g_id = st.selectbox("Grupo:", sorted(w.groups.keys()), key="m_grp")
-                    d1 = st.date_input("Desde:", value=date(2027, 1, 18), key="m_g1")
-                    d2 = st.date_input("Hasta:", value=date(2027, 1, 20), key="m_g2")
-                    new_sc.update({"target_id": g_id, "data_o_periode": f"{d1.isoformat()}/{d2.isoformat()}",
-                                   "inici": "08:00", "fi": "15:00", "accio": f"Bloqueo grupo {g_id}"})
+            with col_sc2:
+                with card("sc2"):
+                    st.subheader("2. Registrar Nueva Incidencia Manual")
+                    inc_type = st.selectbox("Tipo de incidencia:", [
+                        "BLOCK_RESOURCE", "CANCEL_APPOINTMENT", "RESULT_DELAY", "LIMIT_AVAILABILITY", "BLOCK_GROUP"
+                    ])
+                    new_sc = {"scenario_id": f"MANUAL_{len(svc.audit_log)+1}", "type": inc_type,
+                              "trigger_at": f"{fmt_date(w.now)}T{fmt_hm(w.now)}"}
 
-                if st.button("Simular Nueva Incidencia"):
-                    st.session_state.sim_panel_res = svc.evaluate_scenario(new_sc)
+                    if inc_type == "BLOCK_RESOURCE":
+                        r_id = st.selectbox("Recurso:", sorted(w.resources.keys()), key="m_res")
+                        d_blk = st.date_input("Fecha:", value=date(2027, 1, 18), key="m_d")
+                        h_i = st.text_input("Inicio (HH:MM):", "08:00", key="m_hi")
+                        h_f = st.text_input("Fin (HH:MM):", "15:00", key="m_hf")
+                        new_sc.update({"target_id": r_id, "data_o_periode": d_blk.isoformat(), "inici": h_i, "fi": h_f,
+                                       "accio": f"Bloqueo manual de {r_id}"})
+                    elif inc_type == "CANCEL_APPOINTMENT":
+                        ap_id = st.selectbox("Cita a cancelar:", sorted(w.appts.keys()), key="m_ap")
+                        new_sc.update({"target_id": w.appts[ap_id].pid, "reference": ap_id,
+                                       "accio": f"Cancelación manual de {ap_id}"})
+                    elif inc_type == "RESULT_DELAY":
+                        p_id = st.selectbox("Participante:", sorted(w.participants.keys()), key="m_pid")
+                        act_id = st.selectbox("Actividad con informe:", ["A06", "A07", "A08"], key="m_act")
+                        d_delay = st.number_input("Días de retraso:", min_value=1, max_value=15, value=3)
+                        new_sc.update({"target_id": p_id, "reference": act_id,
+                                       "accio": f"Retraso de {d_delay} dies en informe {act_id}"})
+                    elif inc_type == "LIMIT_AVAILABILITY":
+                        p_id = st.selectbox("Participante:", sorted(w.participants.keys()), key="m_pid2")
+                        txt_av = st.text_input("Nueva disponibilidad (en catalán):", "només dilluns i dimecres 09:00-13:00")
+                        new_sc.update({"target_id": p_id, "accio": txt_av})
+                    elif inc_type == "BLOCK_GROUP":
+                        g_id = st.selectbox("Grupo:", sorted(w.groups.keys()), key="m_grp")
+                        d1 = st.date_input("Desde:", value=date(2027, 1, 18), key="m_g1")
+                        d2 = st.date_input("Hasta:", value=date(2027, 1, 20), key="m_g2")
+                        new_sc.update({"target_id": g_id, "data_o_periode": f"{d1.isoformat()}/{d2.isoformat()}",
+                                       "inici": "08:00", "fi": "15:00", "accio": f"Bloqueo grupo {g_id}"})
 
-        if "sim_panel_res" in st.session_state:
-            with card("sim-res"):
-                render_incident_result(st.session_state.sim_panel_res, state_key_to_clear="sim_panel_res")
+                    if st.button("Simular Nueva Incidencia"):
+                        st.session_state.sim_panel_res = svc.evaluate_scenario(new_sc)
 
-    # --- TAB 6: AUDITORÍA ---
+            if "sim_panel_res" in st.session_state:
+                with card("sim-res"):
+                    render_incident_result(st.session_state.sim_panel_res, state_key_to_clear="sim_panel_res")
+
+    # --- TAB 4: AUDITORÍA ---
     with tab_log:
         with card("log"):
             if svc.audit_log:
@@ -942,7 +975,6 @@ elif role == "Profesional":
     with tab_prof_agenda:
         df_prof = pd.DataFrame(svc.get_visible_appointments(role, res_id=selected_res_id))
 
-        # --- BLOQUE SUPERIOR: GANTT VISUAL DE MI AGENDA ---
         with card("prof-gantt"):
             st.subheader("Mi Agenda Visual")
             if df_prof.empty:
@@ -1005,7 +1037,6 @@ elif role == "Profesional":
                             svc.request_professional_reschedule(selected_res_id, c_id, c_mot)
                             st.success("Solicitud enviada a la bandeja de Coordinación.")
 
-        # --- BLOQUE INFERIOR: VISTA DE VISITA Y CURSO CLÍNICO ESTRUCTURADO ---
         with card("prof-visita"):
             st.subheader("Vista de Visita y Curso Clínico Estructurado")
             pids_prof = sorted(df_prof["Participante"].unique()) if not df_prof.empty else sorted(w.participants.keys())
@@ -1015,15 +1046,13 @@ elif role == "Profesional":
             p_obj = prog["participant"]
             proto = prog["protocol"]
 
-            # Ficha superior sin textos cortados
             with st.container(border=True):
                 k1, k2, k3, k4 = st.columns([1, 1.3, 1.7, 1])
                 k1.markdown(f'<div class="pb-kv-label">Participante</div><div class="pb-kv-val">{sel_p} · {proto.id}</div>', unsafe_allow_html=True)
-                k2.markdown(f'<div class="pb-kv-label">Estado Clínico</div><div class="pb-kv-val"><code>{p_obj.status}</code></div>', unsafe_allow_html=True)
+                k2.markdown(f'<div class="pb-kv-label">Estado Clínico</div><div class="pb-kv-val">{p_obj.status}</div>', unsafe_allow_html=True)
                 k3.markdown(f'<div class="pb-kv-label">Preferencia de Visitas</div><div class="pb-kv-val">{p_obj.preference}</div>', unsafe_allow_html=True)
                 k4.markdown(f'<div class="pb-kv-label">Acompañante</div><div class="pb-kv-val">{"Requerido (Sí)" if p_obj.companion else "No requerido"}</div>', unsafe_allow_html=True)
 
-            # Progreso del protocolo en rejilla limpia de 4 tarjetas por fila
             st.markdown("#### Progreso del Protocolo (Schedule of Activities)")
             visits_list = prog["visits_summary"]
             for row_start in range(0, len(visits_list), 4):
@@ -1038,7 +1067,6 @@ elif role == "Profesional":
                             st.progress(ratio)
                             st.caption(f"{vs['done']} de {vs['total']} pruebas completadas")
 
-            # Antecedentes clínicos con columnas claras
             if prog["clinical_rows"]:
                 st.markdown("#### Antecedentes y Continuidad Clínica (Registro Previo)")
                 df_clin = pd.DataFrame(prog["clinical_rows"]).rename(columns={
@@ -1051,7 +1079,6 @@ elif role == "Profesional":
                 })
                 st.dataframe(df_clin, use_container_width=True, hide_index=True)
 
-            # Registro estructurado del curso clínico (sin caja de texto plano)
             st.markdown("#### Registro del Curso Clínico Actual")
             with st.container(border=True):
                 st.markdown("**1. Resumen de Procedimientos del Paciente**")
@@ -1132,7 +1159,6 @@ elif role == "Participante":
         "Disponibilidad y Preferencias de Visita"
     ])
 
-    # --- TAB 1: CITAS Y FAQ ---
     with tab_pac_citas:
         pending_appt_ids = svc.get_pending_appt_ids_for_patient(selected_pid)
 
@@ -1160,7 +1186,6 @@ elif role == "Participante":
                             else:
                                 c1.markdown(f"Estado actual: {status_pill(row['Estado'])}", unsafe_allow_html=True)
 
-                            # Confirmación habilitada solo 2 días (48h) antes de la cita
                             if not has_pending_req and row["Estado"] == "PROPOSED":
                                 if within_2_days:
                                     if c2.button("Confirmar Asistencia", key=f"conf_{ap_id}", type="primary"):
@@ -1170,7 +1195,6 @@ elif role == "Participante":
                                     days_left = max(1, minutes_until // DAY)
                                     c2.info(f"Confirmación disponible 2 días antes de la cita (faltan ~{days_left} días)")
 
-                            # Solicitud de cambio con hasta 3 opciones de fecha y franja
                             if not has_pending_req and row["Estado"] != "COMPLETED":
                                 with c2.expander("Solicitar Cambio"):
                                     st.warning(
@@ -1218,7 +1242,6 @@ elif role == "Participante":
                 with st.expander("¿Cuándo puedo confirmar mi cita?"):
                     st.write("La confirmación de asistencia se habilita automáticamente 2 días (48 horas) antes de la fecha programada.")
 
-    # --- TAB 2: BANDEJA DE SOLICITUDES Y NOTIFICACIONES ---
     with tab_pac_inbox:
         col_n, col_s = st.columns(2)
         with col_n:
@@ -1245,14 +1268,13 @@ elif role == "Participante":
                     for r in pac_reqs:
                         kind = {"PENDIENTE": "warn", "RESUELTA": "ok"}.get(r["status"], "bad")
                         with st.container(border=True):
-                            st.markdown(f"{pill(r['status'], kind)} &nbsp; **{r['id']}** — Cita `{r['appt_id']}` ({r['created_at']})", unsafe_allow_html=True)
+                            st.markdown(f"{pill(r['status'], kind)} &nbsp; **{r['id']}** — Cita {r['appt_id']} ({r['created_at']})", unsafe_allow_html=True)
                             st.caption(clean_text(r["detalle"]))
                             if r.get("preferencia_paciente"):
                                 st.markdown(clean_text(r["preferencia_paciente"]))
                             if r.get("resolucion"):
                                 st.info(f"**Respuesta:** {clean_text(r['resolucion'])}")
 
-    # --- TAB 3: EDITAR DISPONIBILIDAD Y PREFERENCIAS DE VISITA ---
     with tab_pac_avail:
         col_av, col_pref = st.columns(2)
 
