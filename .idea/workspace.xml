@@ -5,8 +5,11 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="ed89f71d-5432-47dc-a09a-1c5939cd9df4" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/plan-better/studies/NEURO-GUARD-03/protocol.yaml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/plan-better/studies/TAU-SHIELD-01/protocol.yaml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/plan-better/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plan-better/data/disponibilitat_participants.csv" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/data/disponibilitat_participants.csv" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plan-better/data/participants.csv" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/data/participants.csv" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

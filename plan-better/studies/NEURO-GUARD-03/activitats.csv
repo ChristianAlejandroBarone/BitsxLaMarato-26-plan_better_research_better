@@ -1,0 +1,11 @@
+﻿activity_id,nom,durada_min,grups_simultanis,servei,nota
+A01,Consentiment informat Neuro-Guard,30,NEU;CONS,Neurologia,Presencial; abans de qualsevol activitat
+A02,Visita neurològica de seguiment,40,NEU;CONS,Neurologia,Revisió seguretat i adherència oral
+A03,Constants vitals i analítica seguretat,30,ENF;BOX,Infermeria,Resultat analític simulat a les 08:00 del segon dia natural posterior
+A04,Bateria neuropsicològica ampliada,90,NPS;SALA_NPS,Neuropsicologia,Descans posterior de 15 min; requerit a totes les visites
+A05,RM cerebral basal i control,50,RM;SALA_RM,Imatge,Informe simulat a les 08:00 del dia natural posterior
+A06,PET amiloide de cribratge,120,PET;SALA_PET,Imatge,Informe simulat a les 08:00 del dia natural posterior
+A07,PET tau exploratori,120,PET;SALA_PET,Imatge,Opcional; només si acceptat i elegible
+A08,Validació elegibilitat / dispensació,20,NEU;CONS,Neurologia,Autorització de dispensació oral
+A09,Primera presa supervisada i observació,45,ENF;CADIRA,Infermeria,Control d'tolerància inicial de 45 min
+A10,Tancament de visita i revisió,20,NEU;CONS,Neurologia,Última activitat obligatòria de la visita

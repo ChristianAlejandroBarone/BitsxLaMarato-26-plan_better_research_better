@@ -1,0 +1,67 @@
+# Protocol TAU-SHIELD 01 v1.0 (fictici, dades sintètiques)
+id: TAU-SHIELD-01
+version: "1.0"
+title: "Assaig anticòs anti-Tau (16 setmanes)"
+anchor_activity: [B, A09]       # D0 = dia real de l'activitat A09 de la visita B
+
+# Activitats opcionals (O al SoA): aquí el PET amiloide (A06) és opcional i el PET tau (A07) és obligatori
+activation:
+  A06:
+    all_of: {accepta_tau: "YES", elegible_tau: "YES"}
+
+# Propietats per activitat
+activity_rules:
+  A04: {rest_after_min: 15}
+  A03: {report: {days_after: 2, at: "08:00"}}
+  A05: {report: {days_after: 1, at: "08:00"}}
+  A07: {report: {days_after: 1, at: "08:00"}}   # Informe PET tau obligatori a S
+
+# Regles de tipus "dura" entre activitats d'una mateixa visita
+visit_rules:
+  default:
+    before:
+      - [A03, A02]
+      - [A02, A08]
+      - [A08, A09]
+    last: A10
+  S:
+    first: A01
+    needs_report:
+      A08: [A03, A05, A07]          # A08 espera analítica, RM i PET tau obligatori
+    different_days: [[A06, A07]]    # PET amiloide i PET tau en dies diferents
+  B:
+    fixed_day: {A09: D0}
+  W4:
+    needs_report: {A08: [A05]}      # RM de seguretat a W4 abans d'A08
+  W12:
+    needs_report: {A08: [A05]}      # RM de seguretat a W12 abans d'A08
+
+scheduling_order: [A01, A03, A05, A07, A06, A04, A02, A08, A09, A10]
+
+capture:
+  Neurologia:
+    A01: [consentiment signat i data, versió del document Tau-Shield]
+    A02: [situació clínica, revisió d'esdeveniments adversos (AE) actius, medicació concomitant, observacions]
+    A08: [resultats revisats, autorització infusió anti-Tau, observacions]
+    A10: [resum de la visita, tasques pendents, següent visita]
+  Infermeria:
+    A03: [constants vitals, hora d'extracció biomarcadors Tau, incidències]
+    A09: [hora d'inici i fi infusió (90 min), tolerància clínica, incidències]
+  Neuropsicologia:
+    A04: [puntuacions avaluació focal, observacions, descans realitzat]
+  Imatge:
+    A05: [data RM volumètrica, incidències, informe (data i hora de disponibilitat)]
+    A06: [data PET amiloide complementari, incidències]
+    A07: [data PET tau quantitatiu, incidències, informe (data i hora de disponibilitat)]
+
+faq:
+  A01: "El consentiment informat explica els objectius de l'assaig anti-Tau i les proves necessàries abans de començar."
+  A02: "Visita neurològica de seguiment per avaluar el vostre estat general i possibles molèsties."
+  A03: "Presa de constants vitals i extracció de sang per a biomarcadors. Els resultats triguen 48 hores."
+  A04: "Avaluació neuropsicològica focal de 60 minuts amb un descans posterior de 15 minuts."
+  A05: "Ressonància magnètica cerebral volumètrica sense radiació."
+  A06: "PET amiloide opcional de cribratge complementari."
+  A07: "PET tau quantitatiu obligatori a l'inici i al final de l'estudi per mesurar l'evolució."
+  A08: "Revisió mèdica dels resultats per autoritzar l'administració de la sessió."
+  A09: "Administració intravenosa simulada i observació clínica durant 90 minuts."
+  A10: "Tancament de la visita i confirmació de les properes cites del calendari."
