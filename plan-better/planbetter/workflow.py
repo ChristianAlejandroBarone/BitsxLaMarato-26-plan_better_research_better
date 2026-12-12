@@ -7,7 +7,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from .incidents import IncidentResult, apply_alternative, run_scenario
 from .models import Appointment, Participant, Protocol
 from .storage import load_or_init_state, reset_to_baseline, save_state
-from .timeutil import abs_dt, fmt_date, fmt_hm
+from .timeutil import abs_dt, fmt_date, fmt_hm, d2o
+from .saturation_forecast import analyze_capacity_risks
 from .validator import Violation, validate_all
 from .world import World
 
@@ -337,7 +338,86 @@ class PlanBetterService:
     # ACCIONES DE NEGOCIO: COORDINACIÓN (SIMULACIÓN, VALIDACIÓN Y RECHAZO)
     # ==========================================================================
     def evaluate_scenario(self, scenario: dict) -> IncidentResult:
-        return run_scenario(self.world, scenario)
+        """
+        Evalúa un escenario de incidencia o solicitud. Si incluye preferencia explícita de fecha/franja
+        de un participante, inyecta una opción personalizada optimizada por CP-SAT.
+        """
+        res = run_scenario(self.world, scenario)
+
+        pref_day = scenario.get("preferred_day")
+        pref_slot = scenario.get("preferred_slot")
+        if (pref_day is not None or pref_slot) and scenario.get("type") == "CANCEL_APPOINTMENT":
+            pid = scenario["target_id"]
+            appt_id = scenario.get("reference")
+            w_pref = self.world.copy()
+            if appt_id and appt_id in w_pref.appts:
+                w_pref.cancel(appt_id, note=scenario.get("accio", ""))
+
+            fixed = {
+                (a.visit, a.act): a
+                for a in w_pref.active(pid)
+                if a.status in ("COMPLETED", "CONFIRMED")
+            }
+            for a in list(w_pref.active(pid)):
+                if a.status == "PROPOSED":
+                    w_pref.remove(a.id)
+
+            plan_res = plan_participant_cpsat(
+                w_pref,
+                pid,
+                strategy="compact",
+                d0_order="pref",
+                fixed=fixed,
+                not_before=w_pref.now,
+                preferred_day=pref_day,
+                preferred_slot=pref_slot,
+            )
+            if plan_res.ok:
+                from .incidents import Alternative
+
+                before_active = self.world.active(pid)
+                after_active = w_pref.active(pid)
+                days_before = len({a.day for a in before_active})
+                days_after = len({a.day for a in after_active})
+
+                alt_pref = Alternative(
+                    key="patient_preference",
+                    labels=["Preferencia del Paciente (CP-SAT)"],
+                    feasible=True,
+                    world=w_pref,
+                    changes=[
+                        {
+                            "pid": a.pid,
+                            "visit": a.visit,
+                            "act": a.act,
+                            "old": None,
+                            "new": {
+                                "start": f"{fmt_date(a.start)} {fmt_hm(a.start)}",
+                                "res": list(a.res),
+                            },
+                        }
+                        for a in plan_res.appts
+                    ],
+                    failures={},
+                    metrics={
+                        "appointments_changed": len(plan_res.appts),
+                        "confirmed_affected": 1 if appt_id else 0,
+                        "other_participants_changed": len(
+                            {a.pid for a in plan_res.appts if a.pid != pid}
+                        ),
+                        "days_before": days_before,
+                        "days_after": days_after,
+                        "wait_min_before": 0,
+                        "wait_min_after": 0,
+                        "max_delay_days": max(
+                            (abs(a.day - pref_day) for a in plan_res.appts if a.pid == pid and pref_day is not None),
+                            default=0,
+                        ),
+                    },
+                )
+                res.alternatives.insert(0, alt_pref)
+
+        return res
 
     def apply_reprogramming(
         self, incident_result: IncidentResult, alt_key: str, source_request_id: Optional[str] = None
