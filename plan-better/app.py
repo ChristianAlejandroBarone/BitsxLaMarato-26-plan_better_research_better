@@ -68,6 +68,24 @@ pending_count = svc.get_pending_requests_count()
 forecast_data = svc.get_capacity_forecast(horizon_days=21, saturation_threshold=0.85)
 risk_count = len(forecast_data["resource_risks"]) + len(forecast_data["window_risks"])
 
+st.sidebar.markdown(f"🕒 **Fecha simulada:** `{fmt_date(w.now)} {fmt_hm(w.now)}`")
+c_clk1, c_clk2 = st.sidebar.columns(2)
+if c_clk1.button("⏩ +2 días", use_container_width=True):
+    if hasattr(svc, "advance_time"):
+        svc.advance_time(2 * DAY)
+    else:
+        w.now += 2 * DAY
+        sync_completed_via_backend()
+    st.rerun()
+if c_clk2.button("⏩ +7 días", use_container_width=True):
+    if hasattr(svc, "advance_time"):
+        svc.advance_time(7 * DAY)
+    else:
+        w.now += 7 * DAY
+        sync_completed_via_backend()
+    st.rerun()
+
+pending_count = svc.get_pending_requests_count()
 if pending_count > 0:
     st.sidebar.warning(f"🔔 {pending_count} solicitud(es)/colisión(es) pendientes en Coordinación")
 if risk_count > 0:
@@ -306,94 +324,6 @@ if role == "Coordinación":
                             st.session_state.pop("active_incident_res", None)
                             log_event("Coordinación", "Coord. Principal", "Solicitud Rechazada", f"{req['id']}: {mot}")
                             st.rerun()
-
-        if "active_incident_res" in st.session_state:
-            st.divider()
-            render_incident_result(st.session_state.active_incident_res, st.session_state.get("active_req_id"))
-
-    with tab_forecast:
-        st.subheader("📊 Previsión Proactiva de Saturación y Ventanas (Próximos 21 días)")
-        col_f_res, col_f_win = st.columns(2)
-
-        with col_f_res:
-            st.markdown("#### 🏥 Recursos al Límite de Capacidad (≥ 85%)")
-            if forecast_data["resource_risks"]:
-                for rr in forecast_data["resource_risks"]:
-                    with st.container(border=True):
-                        st.warning(f"**{rr['recurso']}** ({rr['servicio']}) — Ocupación media: **{rr['ocupacion_pct']}%** (Pico: {rr['ocupacion_pico_pct']}% el {rr['dia_pico']})")
-                        st.caption(f"💡 **Recomendación:** {rr['recomendacion']}")
-                st.dataframe(pd.DataFrame(forecast_data["resource_risks"]), use_container_width=True)
-            else:
-                st.success("Ningún recurso supera el 85% de ocupación en los próximos 21 días.")
-
-        with col_f_win:
-            st.markdown("#### ⏳ Participantes en Riesgo de Ventana (< 3 días de `dmax`)")
-            if forecast_data["window_risks"]:
-                for wr in forecast_data["window_risks"]:
-                    with st.container(border=True):
-                        st.error(f"**{wr['pid']}** ({wr['visita']} - {wr['actividad']}) — Margen: **{wr['margen_dias']} día(s)**")
-                        st.caption(wr["alerta"])
-                st.dataframe(pd.DataFrame(forecast_data["window_risks"]), use_container_width=True)
-            else:
-                st.success("Todos los participantes tienen margen holgado respecto a sus ventanas legales.")
-
-    with tab_sim:
-        col_sc1, col_sc2 = st.columns(2)
-
-        with col_sc1:
-            st.subheader("1. Escenarios de Prueba (`incidencies.csv`)")
-            if w.incidents:
-                sc_map = {f"{s['scenario_id']} | {s['type']} ({s['target_id']}) - {s['accio'][:45]}...": s for s in w.incidents}
-                sel_sc_lbl = st.selectbox("Seleccionar escenario precargado:", list(sc_map.keys()))
-                sel_sc = sc_map[sel_sc_lbl]
-                st.caption(f"**Detalle completo:** {sel_sc['accio']} | Trigger: `{sel_sc['trigger_at']}`")
-                if st.button("▶️ Ejecutar Escenario", type="primary"):
-                    st.session_state.sim_panel_res = svc.evaluate_scenario(sel_sc)
-            else:
-                st.info("No hay escenarios en incidencies.csv.")
-
-        with col_sc2:
-            st.subheader("2. Registrar Nueva Incidencia Manual")
-            inc_type = st.selectbox("Tipo de incidencia:", [
-                "BLOCK_RESOURCE", "CANCEL_APPOINTMENT", "RESULT_DELAY", "LIMIT_AVAILABILITY", "BLOCK_GROUP"
-            ])
-            new_sc = {"scenario_id": f"MANUAL_{len(svc.audit_log)+1}", "type": inc_type,
-                      "trigger_at": f"{fmt_date(w.now)}T{fmt_hm(w.now)}"}
-
-            if inc_type == "BLOCK_RESOURCE":
-                r_id = st.selectbox("Recurso:", sorted(w.resources.keys()), key="m_res")
-                d_blk = st.date_input("Fecha:", value=date(2027, 1, 18), key="m_d")
-                h_i = st.text_input("Inicio (HH:MM):", "08:00", key="m_hi")
-                h_f = st.text_input("Fin (HH:MM):", "15:00", key="m_hf")
-                new_sc.update({"target_id": r_id, "data_o_periode": d_blk.isoformat(), "inici": h_i, "fi": h_f,
-                               "accio": f"Bloqueo manual de {r_id}"})
-            elif inc_type == "CANCEL_APPOINTMENT":
-                ap_id = st.selectbox("Cita a cancelar:", sorted(w.appts.keys()), key="m_ap")
-                new_sc.update({"target_id": w.appts[ap_id].pid, "reference": ap_id,
-                               "accio": f"Cancelación manual de {ap_id}"})
-            elif inc_type == "RESULT_DELAY":
-                p_id = st.selectbox("Participante:", sorted(w.participants.keys()), key="m_pid")
-                act_id = st.selectbox("Actividad con informe:", ["A06", "A07", "A08"], key="m_act")
-                d_delay = st.number_input("Días de retraso:", min_value=1, max_value=15, value=3)
-                new_sc.update({"target_id": p_id, "reference": act_id,
-                               "accio": f"Retraso de {d_delay} dies en informe {act_id}"})
-            elif inc_type == "LIMIT_AVAILABILITY":
-                p_id = st.selectbox("Participante:", sorted(w.participants.keys()), key="m_pid2")
-                txt_av = st.text_input("Nueva disponibilidad (en catalán):", "només dilluns i dimecres 09:00-13:00")
-                new_sc.update({"target_id": p_id, "accio": txt_av})
-            elif inc_type == "BLOCK_GROUP":
-                g_id = st.selectbox("Grupo:", sorted(w.groups.keys()), key="m_grp")
-                d1 = st.date_input("Desde:", value=date(2027, 1, 18), key="m_g1")
-                d2 = st.date_input("Hasta:", value=date(2027, 1, 20), key="m_g2")
-                new_sc.update({"target_id": g_id, "data_o_periode": f"{d1.isoformat()}/{d2.isoformat()}",
-                               "inici": "08:00", "fi": "15:00", "accio": f"Bloqueo grupo {g_id}"})
-
-            if st.button("▶️ Simular Nueva Incidencia"):
-                st.session_state.sim_panel_res = svc.evaluate_scenario(new_sc)
-
-        if "sim_panel_res" in st.session_state:
-            st.divider()
-            render_incident_result(st.session_state.sim_panel_res)
 
         if "active_incident_res" in st.session_state:
             st.divider()
