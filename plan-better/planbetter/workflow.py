@@ -176,14 +176,6 @@ class PlanBetterService:
             "draft_note": draft_note,
         }
 
-    def get_capacity_forecast(self, horizon_days: int = 21, saturation_threshold: float = 0.85) -> dict:
-        """Devuelve riesgos proactivos de saturación de recursos y ventanas legales próximas a expirar."""
-        return analyze_capacity_risks(
-            self.world,
-            horizon_days=horizon_days,
-            saturation_threshold=saturation_threshold,
-        )
-
     # ==========================================================================
     # ACCIONES DE NEGOCIO: PARTICIPANTE
     # ==========================================================================
@@ -197,7 +189,7 @@ class PlanBetterService:
         self.log_event("Participante", pid, "Cita Confirmada", f"Cita {appt_id}")
 
     def request_patient_change(
-            self, pid: str, appt_id: str, preferred_date: date, preferred_slot: str, reason: str = ""
+        self, pid: str, appt_id: str, preferred_date: date, preferred_slot: str, reason: str = ""
     ) -> str:
         ap = self.world.appts[appt_id]
         if ap.pid != pid:
@@ -227,8 +219,6 @@ class PlanBetterService:
                     "type": "CANCEL_APPOINTMENT",
                     "target_id": pid,
                     "reference": appt_id,
-                    "preferred_day": d2o(preferred_date),
-                    "preferred_slot": preferred_slot,
                     "trigger_at": f"{fmt_date(self.world.now)}T{fmt_hm(self.world.now)}",
                     "accio": f"Cambio solicitado por {pid} (prefiere {pref_str})",
                 },
