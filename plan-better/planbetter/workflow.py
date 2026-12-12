@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set
 
 from .incidents import IncidentResult, apply_alternative, run_scenario
-from .models import Appointment, Participant, Protocol
+from .models import Appointment
 from .storage import load_or_init_state, reset_to_baseline, save_state
-from .timeutil import abs_dt, fmt_date, fmt_hm
+from .timeutil import DAY, abs_dt, fmt_date, fmt_hm, hm2m, iso_wd
 from .validator import Violation, validate_all
 from .world import World
+
+DAYS_ES = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo"}
+DAYS_CA_REV = {1: "dilluns", 2: "dimarts", 3: "dimecres", 4: "dijous", 5: "divendres", 6: "dissabte", 7: "diumenge"}
 
 
 class PlanBetterService:
@@ -21,16 +24,20 @@ class PlanBetterService:
         self.requests: List[dict]
         self.audit_log: List[dict]
         self.patient_notices: Dict[str, str]
+        self.user_notifs: List[dict] = []
         self.reload()
 
     # ==========================================================================
-    # CICLO DE VIDA Y PERSISTENCIA
+    # CICLO DE VIDA, RELOJ SIMULADO Y PERSISTENCIA
     # ==========================================================================
     def reload(self) -> None:
         self.world, self.requests, self.audit_log, self.patient_notices = load_or_init_state(self.root)
+        self.sync_completed_appointments(persist_changes=False)
 
     def reset_demo(self) -> None:
         self.world, self.requests, self.audit_log, self.patient_notices = reset_to_baseline(self.root)
+        self.user_notifs = []
+        self.sync_completed_appointments(persist_changes=True)
 
     def persist(self) -> None:
         save_state(
@@ -40,6 +47,22 @@ class PlanBetterService:
             self.audit_log,
             self.patient_notices,
         )
+
+    def sync_completed_appointments(self, persist_changes: bool = True) -> int:
+        """Pasa automáticamente a COMPLETED las citas cuya hora de fin ya ha pasado respecto a world.now."""
+        changed = 0
+        for ap in self.world.appts.values():
+            if ap.status in ("CONFIRMED", "PROPOSED") and ap.end <= self.world.now:
+                ap.status = "COMPLETED"
+                changed += 1
+        if changed > 0 and persist_changes:
+            self.persist()
+        return changed
+
+    def advance_time(self, delta_min: int) -> None:
+        """Avanza el reloj simulado y marca como completadas las citas pasadas."""
+        self.world.now += delta_min
+        self.sync_completed_appointments(persist_changes=True)
 
     def log_event(self, actor_role: str, actor_name: str, action: str, detail: str) -> None:
         self.audit_log.insert(
@@ -54,11 +77,48 @@ class PlanBetterService:
         )
         self.persist()
 
+    def push_notification(
+            self, target_type: str, target_id: str, title: str, message: str, level: str = "info"
+    ) -> None:
+        """Registra una notificación para un Participante ('PID') o Profesional ('RES')."""
+        self.user_notifs.insert(
+            0,
+            {
+                "timestamp": datetime.now().strftime("%H:%M"),
+                "target_type": target_type,
+                "target_id": target_id,
+                "title": title,
+                "message": message,
+                "level": level,
+            },
+        )
+
+    def get_notifications_for(self, target_type: str, target_id: str) -> List[dict]:
+        items = [
+            n
+            for n in self.user_notifs
+            if n.get("target_type") == target_type and n.get("target_id") == target_id
+        ]
+        if target_type == "PID" and target_id in self.patient_notices:
+            notice_txt = self.patient_notices[target_id]
+            if not any(n["message"] == notice_txt for n in items):
+                items.insert(
+                    0,
+                    {
+                        "timestamp": "Reciente",
+                        "target_type": "PID",
+                        "target_id": target_id,
+                        "title": "Aviso de Coordinación",
+                        "message": notice_txt,
+                        "level": "error" if notice_txt.startswith("❌") else "warning",
+                    },
+                )
+        return items
+
     # ==========================================================================
     # CONSULTAS Y REGLAS DE VISIBILIDAD (RBAC)
     # ==========================================================================
     def get_resource_services(self) -> Dict[str, str]:
-        """Deduce el Servicio/Sección al que pertenece cada recurso según los protocolos cargados."""
         res_service: Dict[str, str] = {}
         for proto in self.world.protocols.values():
             for act in proto.activities.values():
@@ -82,14 +142,26 @@ class PlanBetterService:
             if r.get("pid") == pid and r["status"] == "PENDIENTE" and r.get("appt_id")
         }
 
+    def can_patient_confirm(self, pid: str, appt_id: str) -> Tuple[bool, str]:
+        """Solo se puede confirmar en los 2 días (48h) previos a la cita y sin solicitud pendiente."""
+        if appt_id in self.get_pending_appt_ids_for_patient(pid):
+            return False, "Confirmación bloqueada mientras haya una solicitud de cambio pendiente."
+        ap = self.world.appts[appt_id]
+        if ap.status != "PROPOSED":
+            return False, f"La cita ya está en estado {ap.status}."
+        minutes_until = ap.start - self.world.now
+        if 0 <= minutes_until <= 2 * DAY:
+            return True, "Disponible para confirmar"
+        days_left = max(1, minutes_until // DAY)
+        return False, f"Confirmación disponible 2 días antes de la cita (faltan ~{days_left} días)"
+
     def get_visible_appointments(
-        self,
-        role: str,
-        service: Optional[str] = None,
-        res_id: Optional[str] = None,
-        pid: Optional[str] = None,
+            self,
+            role: str,
+            service: Optional[str] = None,
+            res_id: Optional[str] = None,
+            pid: Optional[str] = None,
     ) -> List[dict]:
-        """Devuelve citas estructuradas filtradas estrictamente según el rol y contexto."""
         rows: List[dict] = []
         for ap in self.world.appts.values():
             if ap.status == "CANCELLED":
@@ -135,7 +207,6 @@ class PlanBetterService:
         return validate_all(self.world, complete=True)
 
     def get_patient_protocol_progress(self, pid: str) -> dict:
-        """Calcula el recorrido de visitas del paciente y sus datos clínicos asociados."""
         p_obj = self.world.participants[pid]
         proto = self.world.protocols[p_obj.study]
         p_appts = self.world.active(pid)
@@ -159,28 +230,36 @@ class PlanBetterService:
                 }
             )
 
+        procedures_detail = [
+            {
+                "id": a.id,
+                "visit": a.visit,
+                "activity_name": proto.activities[a.act].name,
+                "status": a.status,
+                "date": fmt_date(a.start),
+                "time": fmt_hm(a.start),
+            }
+            for a in p_appts
+        ]
+
         clinical_rows = [r for r in self.world.clinical if r.get("participant_id") == pid]
-        draft_note = (
-            f"Paciente {pid} ({p_obj.study}). Situación actual: {p_obj.status}.\n"
-            f"Procedimientos: {', '.join(f'{a.visit}-{a.act} ({a.status})' for a in p_appts)}.\n"
-            f"Revisión de seguridad: Verificar resultados de imagen y ausencia de efectos adversos activos antes de repetir administración."
-        )
 
         return {
             "participant": p_obj,
             "protocol": proto,
             "appointments": p_appts,
+            "procedures_detail": procedures_detail,
             "visits_summary": visits_summary,
             "clinical_rows": clinical_rows,
-            "draft_note": draft_note,
         }
 
     # ==========================================================================
     # ACCIONES DE NEGOCIO: PARTICIPANTE
     # ==========================================================================
     def confirm_appointment(self, pid: str, appt_id: str) -> None:
-        if appt_id in self.get_pending_appt_ids_for_patient(pid):
-            raise ValueError("No se puede confirmar una cita con una solicitud de cambio pendiente.")
+        allowed, reason = self.can_patient_confirm(pid, appt_id)
+        if not allowed:
+            raise ValueError(reason)
         ap = self.world.appts[appt_id]
         if ap.pid != pid:
             raise PermissionError("La cita no pertenece a este participante.")
@@ -188,8 +267,13 @@ class PlanBetterService:
         self.log_event("Participante", pid, "Cita Confirmada", f"Cita {appt_id}")
 
     def request_patient_change(
-        self, pid: str, appt_id: str, preferred_date: date, preferred_slot: str, reason: str = ""
+            self,
+            pid: str,
+            appt_id: str,
+            preferred_options: List[Tuple[date, str]],
+            reason: str = "",
     ) -> str:
+        """Registra una solicitud de cambio con múltiples opciones de fecha y franja."""
         ap = self.world.appts[appt_id]
         if ap.pid != pid:
             raise PermissionError("La cita no pertenece a este participante.")
@@ -197,7 +281,11 @@ class PlanBetterService:
         fecha_str = fmt_date(ap.start)
 
         req_id = f"PAC-{len(self.requests) + 1:03d}"
-        pref_str = f"{preferred_date.isoformat()} ({preferred_slot})"
+        pref_lines = [
+            f"- **Opción {i + 1}:** {d.isoformat()} ({slot})"
+            for i, (d, slot) in enumerate(preferred_options)
+        ]
+        pref_str = "\n".join(pref_lines)
 
         self.requests.insert(
             0,
@@ -219,20 +307,129 @@ class PlanBetterService:
                     "target_id": pid,
                     "reference": appt_id,
                     "trigger_at": f"{fmt_date(self.world.now)}T{fmt_hm(self.world.now)}",
-                    "accio": f"Cambio solicitado por {pid} (prefiere {pref_str})",
+                    "accio": f"Cambio solicitado por {pid} ({len(preferred_options)} opciones)",
                 },
             },
         )
-        self.log_event("Participante", pid, "Solicitud Cambio Fecha", f"Cita {appt_id} -> prefiere {pref_str}")
+        self.log_event(
+            "Participante",
+            pid,
+            "Solicitud Cambio Fecha",
+            f"Cita {appt_id} ({len(preferred_options)} opciones propuestas)",
+        )
         return req_id
+
+    def update_patient_availability(
+            self, pid: str, weekdays: List[int], start_hm: str, end_hm: str
+    ) -> List[Appointment]:
+        """Actualiza la disponibilidad semanal del paciente y avisa a Coordinación si choca con citas."""
+        s_min = hm2m(start_hm)
+        e_min = hm2m(end_hm)
+        new_map = {wd: [(s_min, e_min)] for wd in weekdays}
+        self.world.avail[pid] = new_map
+
+        conflicts = [
+            ap
+            for ap in self.world.active(pid)
+            if ap.status != "COMPLETED"
+               and ap.start >= self.world.now
+               and (iso_wd(ap.day) not in new_map or (ap.start % DAY) < s_min or (ap.end % DAY) > e_min)
+        ]
+
+        days_txt = ", ".join(DAYS_ES[d] for d in sorted(weekdays))
+        if conflicts:
+            c_list = ", ".join(f"{a.id} ({fmt_date(a.start)})" for a in conflicts)
+            req_id = f"AVAIL-{len(self.requests) + 1:03d}"
+            days_ca = " i ".join(DAYS_CA_REV[d] for d in sorted(weekdays))
+            self.requests.insert(
+                0,
+                {
+                    "id": req_id,
+                    "tipo": "CAMBIO DISPONIBILIDAD PARTICIPANTE (CON CONFLICTO)",
+                    "status": "PENDIENTE",
+                    "created_at": datetime.now().strftime("%H:%M"),
+                    "pid": pid,
+                    "appt_id": conflicts[0].id,
+                    "detalle": (
+                        f"{pid} actualizó su disponibilidad a {days_txt} ({start_hm}-{end_hm}). "
+                        f"Choca con {len(conflicts)} cita(s): {c_list}."
+                    ),
+                    "scenario": {
+                        "scenario_id": req_id,
+                        "type": "LIMIT_AVAILABILITY",
+                        "target_id": pid,
+                        "trigger_at": f"{fmt_date(self.world.now)}T{fmt_hm(self.world.now)}",
+                        "accio": f"només {days_ca} {start_hm}-{end_hm}",
+                    },
+                },
+            )
+
+        self.log_event(
+            "Participante",
+            pid,
+            "Actualización Disponibilidad",
+            f"{days_txt} ({start_hm}-{end_hm}). Conflictos: {len(conflicts)}",
+        )
+        return conflicts
+
+    def update_patient_preferences(
+            self, pid: str, preference: str, companion: bool, extra_note: str = ""
+    ) -> bool:
+        """Actualiza las preferencias de visita del participante y avisa a Coordinación si hay citas futuras."""
+        p_obj = self.world.participants[pid]
+        old_pref = p_obj.preference
+        p_obj.preference = preference
+        p_obj.companion = companion
+        p_obj.attrs["nota_preferencia"] = extra_note
+
+        future_proposed = [
+            a for a in self.world.active(pid) if a.status == "PROPOSED" and a.start > self.world.now
+        ]
+        if future_proposed:
+            req_id = f"PREF-{len(self.requests) + 1:03d}"
+            self.requests.insert(
+                0,
+                {
+                    "id": req_id,
+                    "tipo": "ACTUALIZACIÓN DE PREFERENCIAS (PARTICIPANTE)",
+                    "status": "PENDIENTE",
+                    "created_at": datetime.now().strftime("%H:%M"),
+                    "pid": pid,
+                    "appt_id": future_proposed[0].id,
+                    "preferencia_paciente": (
+                        f"- **Preferencia:** {preference}\n"
+                        f"- **Acompañante:** {'Sí' if companion else 'No'}\n"
+                        f"- **Nota:** {extra_note or 'Ninguna'}"
+                    ),
+                    "detalle": (
+                        f"El participante {pid} actualizó sus preferencias de visita ('{preference}'). "
+                        f"Tiene {len(future_proposed)} cita(s) futuras pendientes."
+                    ),
+                    "scenario": {
+                        "scenario_id": req_id,
+                        "type": "CANCEL_APPOINTMENT",
+                        "target_id": pid,
+                        "reference": future_proposed[0].id,
+                        "trigger_at": f"{fmt_date(self.world.now)}T{fmt_hm(self.world.now)}",
+                        "accio": f"Reoptimizar según nueva preferencia de {pid}: {preference}",
+                    },
+                },
+            )
+
+        self.log_event(
+            "Participante",
+            pid,
+            "Cambio Preferencias Visita",
+            f"'{old_pref}' -> '{preference}' | Acompañante: {'Sí' if companion else 'No'}",
+        )
+        return bool(future_proposed)
 
     # ==========================================================================
     # ACCIONES DE NEGOCIO: RESPONSABLE DE SECCIÓN Y PROFESIONAL
     # ==========================================================================
     def block_resource(
-        self, service_name: str, res_id: str, block_date: date, start_hm: str, end_hm: str, reason: str
+            self, service_name: str, res_id: str, block_date: date, start_hm: str, end_hm: str, reason: str
     ) -> Dict[str, Any]:
-        """Bloquea una franja en un recurso y genera alerta prioritaria a Coordinación si pisa citas."""
         res_obj = self.world.resources[res_id]
         res_lbl = f"{res_obj.name} ({res_obj.id})"
         s_abs = abs_dt(block_date, start_hm)
@@ -303,6 +500,7 @@ class PlanBetterService:
                 "status": "PENDIENTE",
                 "created_at": datetime.now().strftime("%H:%M"),
                 "pid": ap_obj.pid,
+                "res_id": res_id,
                 "appt_id": appt_id,
                 "detalle": (
                     f"El profesional {res_obj.name} solicita mover la cita {appt_id} "
@@ -321,26 +519,71 @@ class PlanBetterService:
         self.log_event("Profesional", res_obj.name, "Solicitud Reprogramación", f"Cita {appt_id}: {reason}")
         return req_id
 
-    def save_clinical_note(self, res_id: str, pid: str, note_text: str) -> None:
+    def save_structured_clinical_note(
+            self, res_id: str, pid: str, safety_status: str, ae_status: str, observations: str
+    ) -> dict:
         res_obj = self.world.resources[res_id]
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+        summary = f"Seguridad: {safety_status} | Eventos Adversos: {ae_status} | Observaciones: {observations}"
+
         self.world.clinical.append(
             {
                 "participant_id": pid,
                 "autor": res_obj.name,
-                "fecha": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                "curso_clinico": note_text,
+                "fecha": now_str,
+                "seguridad": safety_status,
+                "eventos_adversos": ae_status,
+                "curso_clinico": summary,
             }
         )
         self.log_event("Profesional", res_obj.name, "Curso Clínico Validado", f"Participante {pid}")
+        return {
+            "author": res_obj.name,
+            "updated_at": now_str,
+            "safety": safety_status,
+            "ae": ae_status,
+            "obs": observations,
+        }
 
     # ==========================================================================
-    # ACCIONES DE NEGOCIO: COORDINACIÓN (SIMULACIÓN, VALIDACIÓN Y RECHAZO)
+    # ACCIONES DE NEGOCIO: COORDINACIÓN (SIMULACIÓN, NO-SHOW, VALIDACIÓN Y RECHAZO)
     # ==========================================================================
     def evaluate_scenario(self, scenario: dict) -> IncidentResult:
         return run_scenario(self.world, scenario)
 
+    def evaluate_noshow(self, appt_id: str) -> IncidentResult:
+        """Simula una incomparecencia (No-Show) y libera también las citas posteriores dependientes."""
+        w_noshow = self.world.copy()
+        ap_target = w_noshow.appts[appt_id]
+        ap_target.status = "PROPOSED"
+
+        # Liberar también citas futuras CONFIRMED del participante para que puedan desplazarse en cascada
+        for other_ap in w_noshow.active(ap_target.pid):
+            if other_ap.id != appt_id and other_ap.start >= ap_target.start and other_ap.status == "CONFIRMED":
+                other_ap.status = "PROPOSED"
+
+        act_name = self.world.protocols[ap_target.study].activities[ap_target.act].name
+        sc_noshow = {
+            "scenario_id": f"NOSHOW_{appt_id}",
+            "type": "CANCEL_APPOINTMENT",
+            "target_id": ap_target.pid,
+            "reference": appt_id,
+            "trigger_at": f"{fmt_date(self.world.now)}T{fmt_hm(self.world.now)}",
+            "accio": (
+                f"Incomparecencia (No-Show) de {ap_target.pid} en {appt_id} ({act_name}). "
+                "Recálculo de prueba y citas dependientes."
+            ),
+        }
+        self.log_event(
+            "Coordinación",
+            "Coord. Principal",
+            "No-Show Reportado",
+            f"{ap_target.pid} no asistió a {appt_id} ({fmt_date(ap_target.start)}). Calculando alternativas.",
+        )
+        return run_scenario(w_noshow, sc_noshow)
+
     def apply_reprogramming(
-        self, incident_result: IncidentResult, alt_key: str, source_request_id: Optional[str] = None
+            self, incident_result: IncidentResult, alt_key: str, source_request_id: Optional[str] = None
     ) -> None:
         alt = next(a for a in incident_result.alternatives if a.key == alt_key)
         title = " / ".join(alt.labels)
@@ -351,10 +594,32 @@ class PlanBetterService:
             for req in self.requests:
                 if req["id"] == source_request_id:
                     req["status"] = "RESUELTA"
-                    if req.get("pid"):
-                        self.patient_notices[req["pid"]] = (
-                            f"✅ Tu solicitud sobre la cita {req['appt_id']} ha sido aprobada y reprogramada ({title})."
-                        )
+                    req["resolucion"] = f"Aprobada y reprogramada ({title})"
+
+        # Notificar a TODOS los participantes y profesionales afectados por la reprogramación
+        for ch in alt.changes:
+            pid = ch["pid"]
+            old_txt = ch["old"]["start"] if ch["old"] else "Sin cita previa"
+            new_txt = f"{ch['new']['start']} ({', '.join(ch['new']['res'])})" if ch["new"] else "Pendiente"
+            detail = f"Visita {ch['visit']}/{ch['act']}: {old_txt} → {new_txt}"
+
+            msg_pac = f"Coordinación ha reprogramado tu prueba ({detail}) bajo la opción '{title}'."
+            self.patient_notices[pid] = f"✅ {msg_pac}"
+            self.push_notification("PID", pid, f"📅 Cambio en tu agenda ({title})", msg_pac, level="warning")
+
+            res_involved = set()
+            if ch["old"]:
+                res_involved.update(ch["old"]["res"])
+            if ch["new"]:
+                res_involved.update(ch["new"]["res"])
+            for rid in res_involved:
+                self.push_notification(
+                    "RES",
+                    rid,
+                    f"🩺 Cambio en agenda de paciente {pid}",
+                    f"Se ha modificado la cita {detail} ({title}).",
+                    level="warning",
+                )
 
         self.log_event(
             "Coordinación",
@@ -368,9 +633,18 @@ class PlanBetterService:
         for req in self.requests:
             if req["id"] == request_id:
                 req["status"] = "RECHAZADA"
+                req["resolucion"] = f"Rechazada: {mot}"
                 if req.get("pid"):
-                    self.patient_notices[req["pid"]] = (
-                        f"❌ Tu solicitud de cambio para la cita {req['appt_id']} ha sido rechazada: {mot}"
+                    msg = f"❌ Tu solicitud de cambio para la cita {req['appt_id']} ha sido rechazada: {mot}"
+                    self.patient_notices[req["pid"]] = msg
+                    self.push_notification("PID", req["pid"], f"❌ Solicitud {request_id} rechazada", msg, level="error")
+                if req.get("res_id"):
+                    self.push_notification(
+                        "RES",
+                        req["res_id"],
+                        f"❌ Solicitud {request_id} rechazada",
+                        f"Motivo: {mot}",
+                        level="error",
                     )
                 break
         self.log_event("Coordinación", "Coord. Principal", "Solicitud Rechazada", f"{request_id}: {mot}")

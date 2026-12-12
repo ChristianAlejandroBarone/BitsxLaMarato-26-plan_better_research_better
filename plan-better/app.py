@@ -9,13 +9,10 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from planbetter.workflow import PlanBetterService
-from planbetter.timeutil import fmt_date, fmt_hm, hm2m, iso_wd, DAY
+from planbetter.workflow import DAYS_ES, PlanBetterService
+from planbetter.timeutil import DAY, fmt_date, fmt_hm
 
 st.set_page_config(page_title="Plan Better - Unitat de Memòria", layout="wide")
-
-DAYS_ES = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo"}
-DAYS_CA_REV = {1: "dilluns", 2: "dimarts", 3: "dimecres", 4: "dijous", 5: "divendres", 6: "dissabte", 7: "diumenge"}
 
 # ==============================================================================
 # 1. INSTANCIA DEL SERVICIO DE NEGOCIO DESACOPLADO
@@ -26,19 +23,6 @@ if "svc" not in st.session_state:
 svc: PlanBetterService = st.session_state.svc
 w = svc.world
 
-
-def sync_completed_via_backend():
-    """Sincroniza citas pasadas a COMPLETED delegando en svc si existe el método o sobre svc.world."""
-    if hasattr(svc, "sync_completed_appointments"):
-        svc.sync_completed_appointments()
-    else:
-        for ap in w.appts.values():
-            if ap.status in ("CONFIRMED", "PROPOSED") and ap.end <= w.now:
-                ap.status = "COMPLETED"
-
-
-sync_completed_via_backend()
-
 # ==============================================================================
 # 2. SELECTOR DE ROL, RELOJ SIMULADO Y VISIBILIDAD (RBAC)
 # ==============================================================================
@@ -48,18 +32,10 @@ st.sidebar.caption("Unitat de Memòria · Sant Pau")
 st.sidebar.markdown(f"🕒 **Fecha simulada:** `{fmt_date(w.now)} {fmt_hm(w.now)}`")
 c_clk1, c_clk2 = st.sidebar.columns(2)
 if c_clk1.button("⏩ +2 días", use_container_width=True):
-    if hasattr(svc, "advance_time"):
-        svc.advance_time(2 * DAY)
-    else:
-        w.now += 2 * DAY
-        sync_completed_via_backend()
+    svc.advance_time(2 * DAY)
     st.rerun()
 if c_clk2.button("⏩ +7 días", use_container_width=True):
-    if hasattr(svc, "advance_time"):
-        svc.advance_time(7 * DAY)
-    else:
-        w.now += 7 * DAY
-        sync_completed_via_backend()
+    svc.advance_time(7 * DAY)
     st.rerun()
 
 pending_count = svc.get_pending_requests_count()
@@ -104,7 +80,7 @@ if st.sidebar.button("🔄 Resetear Demo a Estado Inicial", use_container_width=
 
 
 def render_incident_result(res, source_request_id: str = None, state_key_to_clear: str = "sim_panel_res"):
-    """Renderiza el resultado de evaluación del motor y aplica cambios a través de svc."""
+    """Renderiza el resultado de evaluación del motor y confirma cambios vía svc."""
     st.markdown(f"#### Diagnóstico del Motor (`{res.scenario['scenario_id']}`)")
     for n in res.notes:
         st.caption(f"• {n}")
@@ -227,8 +203,7 @@ if role == "Coordinación":
                 )
                 fig.update_yaxes(autorange="reversed")
                 st.plotly_chart(fig, use_container_width=True)
-                cols_drop = [c for c in ["Start_DT", "End_DT", "Recursos_IDs", "raw"] if c in df_view.columns]
-                st.dataframe(df_view.drop(columns=cols_drop), use_container_width=True)
+                st.dataframe(df_view.drop(columns=["Start_DT", "End_DT", "Recursos_IDs"]), use_container_width=True)
             else:
                 st.info("No hay citas que coincidan con los filtros seleccionados.")
 
@@ -290,23 +265,7 @@ if role == "Coordinación":
                     c_info.caption(f"Fecha prevista: {row['Fecha']} ({row['Inicio']}-{row['Fin']}) · Recursos: {row['Recursos']}")
 
                     if c_btn.button("❌ No asistió (Reprogramar)", key=f"noshow_{ap_id}", type="primary"):
-                        if hasattr(svc, "evaluate_noshow"):
-                            st.session_state.noshow_incident_res = svc.evaluate_noshow(ap_id)
-                        else:
-                            ap_target = w.appts[ap_id]
-                            ap_target.status = "PROPOSED"
-                            for other_ap in w.active(ap_target.pid):
-                                if other_ap.id != ap_id and other_ap.start >= ap_target.start and other_ap.status == "CONFIRMED":
-                                    other_ap.status = "PROPOSED"
-                            sc_noshow = {
-                                "scenario_id": f"NOSHOW_{ap_id}",
-                                "type": "CANCEL_APPOINTMENT",
-                                "target_id": ap_target.pid,
-                                "reference": ap_id,
-                                "trigger_at": f"{fmt_date(w.now)}T{fmt_hm(w.now)}",
-                                "accio": f"Incomparecencia (No-Show) de {ap_target.pid} en {ap_id}."
-                            }
-                            st.session_state.noshow_incident_res = svc.evaluate_scenario(sc_noshow)
+                        st.session_state.noshow_incident_res = svc.evaluate_noshow(ap_id)
 
         if "noshow_incident_res" in st.session_state:
             st.divider()
@@ -413,8 +372,7 @@ elif role == "Responsable de Sección":
                 )
                 fig_sec.update_yaxes(autorange="reversed")
                 st.plotly_chart(fig_sec, use_container_width=True)
-                cols_drop = [c for c in ["Start_DT", "End_DT", "Recursos_IDs", "raw"] if c in df_sec_view.columns]
-                st.dataframe(df_sec_view.drop(columns=cols_drop), use_container_width=True)
+                st.dataframe(df_sec_view.drop(columns=["Start_DT", "End_DT", "Recursos_IDs"]), use_container_width=True)
             else:
                 st.info("No hay citas en el rango de fechas seleccionado.")
         else:
@@ -439,19 +397,17 @@ elif role == "Responsable de Sección":
                 st.success("Bloqueo registrado correctamente. No afecta a ninguna cita programada.")
 
 # ==============================================================================
-# PANEL C: PROFESIONAL (BANDEJA AVISOS + DISPOSICIÓN VERTICAL + CURSO ESTRUCTURADO)
+# PANEL C: PROFESIONAL (GANTT PERSONAL + FICHA SIN TEXTOS CORTADOS)
 # ==============================================================================
 elif role == "Profesional":
     res_obj = w.resources[selected_res_id]
     st.title(f"🩺 Panel Profesional — {res_obj.name}")
 
-    # Obtener avisos y solicitudes del profesional desde svc
-    all_notifs = getattr(svc, "user_notifs", [])
-    prof_notifs = [n for n in all_notifs if n.get("target_type") == "RES" and n.get("target_id") == selected_res_id]
+    prof_notifs = svc.get_notifications_for("RES", selected_res_id)
     prof_reqs = [r for r in svc.requests if r.get("res_id") == selected_res_id]
 
     tab_prof_agenda, tab_prof_inbox = st.tabs([
-        "📅 Agenda y Vista de Visita",
+        "📅 Mi Agenda (Gantt) y Vista de Visita",
         f"🔔 Avisos y Mis Solicitudes ({len(prof_notifs) + len(prof_reqs)})"
     ])
 
@@ -461,11 +417,10 @@ elif role == "Profesional":
             st.info("No tienes notificaciones recientes sobre cambios de cita.")
         else:
             for n in prof_notifs:
-                lvl = n.get("level", "info")
-                msg = f"**[{n.get('timestamp', '')}] {n.get('title', '')}** — {n.get('message', '')}"
-                if lvl == "warning":
+                msg = f"**[{n['timestamp']}] {n['title']}** — {n['message']}"
+                if n["level"] == "warning":
                     st.warning(msg)
-                elif lvl == "error":
+                elif n["level"] == "error":
                     st.error(msg)
                 else:
                     st.info(msg)
@@ -485,25 +440,70 @@ elif role == "Profesional":
     with tab_prof_agenda:
         df_prof = pd.DataFrame(svc.get_visible_appointments(role, res_id=selected_res_id))
 
-        # --- BLOQUE SUPERIOR: MIS CITAS ASIGNADAS ---
-        st.subheader("📅 Mis Citas Asignadas")
+        # --- BLOQUE 1: GANTT VISUAL DE MI AGENDA ---
+        st.subheader("📅 Mi Agenda Visual")
         if df_prof.empty:
             st.info("No tienes citas asignadas actualmente.")
         else:
-            cols_prof = [c for c in ["ID", "Fecha", "Inicio", "Fin", "Participante", "Estudio", "Visita", "Actividad", "Estado"] if c in df_prof.columns]
-            st.dataframe(df_prof[cols_prof], use_container_width=True)
+            min_p = date.fromisoformat(df_prof["Fecha"].min())
+            max_p = date.fromisoformat(df_prof["Fecha"].max())
 
-            with st.expander("🔄 Solicitar Reprogramación de una Cita a Coordinación"):
-                c_col1, c_col2, c_col3 = st.columns([1.5, 2, 1])
-                c_id = c_col1.selectbox("Cita a mover:", df_prof["ID"].tolist())
-                c_mot = c_col2.text_input("Motivo:", "Imprevisto asistencia profesional")
-                if c_col3.button("Enviar Solicitud", type="primary"):
-                    svc.request_professional_reschedule(selected_res_id, c_id, c_mot)
-                    st.success("Solicitud enviada a la bandeja de Coordinación.")
+            f_p1, f_p2 = st.columns([1.3, 2])
+            prof_range = f_p1.date_input(
+                "📆 Rango de fechas:",
+                value=(min_p, min(max_p, min_p + timedelta(days=21))),
+                min_value=min_p,
+                max_value=max_p,
+                key="prof_date_range"
+            )
+            prof_pids_filter = f_p2.multiselect(
+                "Filtrar por participante (opcional):",
+                sorted(df_prof["Participante"].unique()),
+                key="prof_pid_filter"
+            )
+
+            df_prof_view = df_prof.copy()
+            if isinstance(prof_range, tuple) and len(prof_range) == 2:
+                df_prof_view = df_prof_view[
+                    (df_prof_view["Fecha"] >= prof_range[0].isoformat()) &
+                    (df_prof_view["Fecha"] <= prof_range[1].isoformat())
+                    ]
+            if prof_pids_filter:
+                df_prof_view = df_prof_view[df_prof_view["Participante"].isin(prof_pids_filter)]
+
+            if not df_prof_view.empty:
+                fig_prof = px.timeline(
+                    df_prof_view,
+                    x_start="Start_DT",
+                    x_end="End_DT",
+                    y="Participante",
+                    color="Actividad",
+                    hover_data=["ID", "Visita", "Actividad", "Fecha", "Inicio", "Fin", "Estado"],
+                    title=f"Citas programadas — {res_obj.name}"
+                )
+                fig_prof.update_yaxes(autorange="reversed")
+                st.plotly_chart(fig_prof, use_container_width=True)
+            else:
+                st.info("No tienes citas en el rango de fechas seleccionado.")
+
+            col_tbl, col_req_p = st.columns([1.4, 1])
+            with col_tbl:
+                with st.expander("📄 Ver listado detallado en tabla", expanded=False):
+                    st.dataframe(
+                        df_prof[["ID", "Fecha", "Inicio", "Fin", "Participante", "Visita", "Actividad", "Estado"]],
+                        use_container_width=True
+                    )
+            with col_req_p:
+                with st.expander("🔄 Solicitar Reprogramación de una Cita"):
+                    c_id = st.selectbox("Cita a mover:", df_prof["ID"].tolist())
+                    c_mot = st.text_input("Motivo:", "Imprevisto asistencia profesional")
+                    if st.button("Enviar Solicitud a Coordinación", type="primary"):
+                        svc.request_professional_reschedule(selected_res_id, c_id, c_mot)
+                        st.success("Solicitud enviada a la bandeja de Coordinación.")
 
         st.divider()
 
-        # --- BLOQUE INFERIOR: VISTA DE VISITA Y CURSO CLÍNICO ESTRUCTURADO ---
+        # --- BLOQUE 2: VISTA DE VISITA Y CURSO CLÍNICO (SIN TEXTOS CORTADOS) ---
         st.subheader("📋 Vista de Visita y Curso Clínico Estructurado")
         pids_prof = sorted(df_prof["Participante"].unique()) if not df_prof.empty else sorted(w.participants.keys())
         sel_p = st.selectbox("Seleccionar Participante para revisar visita:", pids_prof)
@@ -511,34 +511,52 @@ elif role == "Profesional":
         prog = svc.get_patient_protocol_progress(sel_p)
         p_obj = prog["participant"]
         proto = prog["protocol"]
-        p_appts = w.active(sel_p)
 
+        # Ficha superior sin truncamientos
         with st.container(border=True):
-            h1, h2, h3, h4 = st.columns(4)
-            h1.metric("Participante", sel_p, f"Estudio {proto.id}")
-            h2.metric("Estado Clínico", p_obj.status)
-            h3.metric("Preferencia Visitas", p_obj.preference)
-            h4.metric("Acompañante", "Requerido (Sí)" if p_obj.companion else "No requerido")
+            f1, f2, f3, f4 = st.columns([1, 1.3, 1.7, 1])
+            f1.markdown(f"**Participante**\n\n### `{sel_p}`\nEstudio `{proto.id}`")
+            f2.markdown(f"**Estado Clínico**\n\n`{p_obj.status}`")
+            f3.markdown(f"**Preferencia de Visitas**\n\n{p_obj.preference}")
+            f4.markdown(f"**Acompañante**\n\n{'✅ Requerido (Sí)' if p_obj.companion else 'No requerido'}")
 
+        # Progreso del protocolo en rejilla de 4 columnas por fila (legible, sin cortes)
         st.markdown("#### 🧭 Progreso del Protocolo (Schedule of Activities)")
-        v_cols = st.columns(len(prog["visits_summary"]))
-        for i, vs in enumerate(prog["visits_summary"]):
-            badge = "✅" if vs["completed"] else ("🔵" if vs["total"] > 0 else "⚪")
-            v_cols[i].metric(f"{badge} {vs['visit_id']}", f"{vs['done']}/{vs['total']} pruebas", vs["visit_name"][:18])
+        visits_list = prog["visits_summary"]
+        for row_start in range(0, len(visits_list), 4):
+            row_items = visits_list[row_start:row_start + 4]
+            v_cols = st.columns(4)
+            for idx_col, vs in enumerate(row_items):
+                with v_cols[idx_col]:
+                    with st.container(border=True):
+                        badge = "✅" if vs["completed"] else ("🔵" if vs["total"] > 0 else "⚪")
+                        st.markdown(f"{badge} **{vs['visit_id']} · {vs['visit_name']}**")
+                        ratio = (vs["done"] / vs["total"]) if vs["total"] > 0 else 0.0
+                        st.progress(ratio)
+                        st.caption(f"{vs['done']} de {vs['total']} pruebas completadas")
 
+        # Antecedentes clínicos con columnas claras
         if prog["clinical_rows"]:
             st.markdown("#### 🩺 Antecedentes y Continuidad Clínica (Registro Previo)")
-            st.dataframe(pd.DataFrame(prog["clinical_rows"]), use_container_width=True)
+            df_clin = pd.DataFrame(prog["clinical_rows"]).rename(columns={
+                "participant_id": "Participante",
+                "visit_id": "Visita",
+                "tipus": "Tipo",
+                "record_id": "Código",
+                "valor_sintetic": "Detalle / Hallazgo",
+                "estat": "Estado"
+            })
+            st.dataframe(df_clin, use_container_width=True, hide_index=True)
 
+        # Registro estructurado del curso clínico
         st.markdown("#### 📝 Registro del Curso Clínico Actual")
         with st.container(border=True):
-            st.markdown("**1. Resumen Automático de Procedimientos del Paciente**")
+            st.markdown("**1. Resumen de Procedimientos Programados del Paciente**")
             proc_cols = st.columns(3)
-            for idx, a in enumerate(p_appts):
-                act_name = proto.activities[a.act].name
-                icon = "✅" if a.status == "COMPLETED" else ("🟢" if a.status == "CONFIRMED" else "🕒")
+            for idx, proc in enumerate(prog["procedures_detail"]):
+                icon = "✅" if proc["status"] == "COMPLETED" else ("🟢" if proc["status"] == "CONFIRMED" else "🕒")
                 proc_cols[idx % 3].markdown(
-                    f"{icon} **{a.visit} · {act_name}** (`{a.status}`)\n\n📅 {fmt_date(a.start)} {fmt_hm(a.start)}"
+                    f"{icon} **{proc['visit']} · {proc['activity_name']}** (`{proc['status']}`)\n\n📅 {proc['date']} · {proc['time']}"
                 )
 
             st.divider()
@@ -569,26 +587,21 @@ elif role == "Profesional":
             )
 
             if st.button("💾 Validar y Guardar Curso Clínico", type="primary", key=f"save_clin_{sel_p}"):
-                structured_summary = (
-                    f"Seguridad: {safety_check} | Eventos Adversos: {ae_status} | Observaciones: {obs_clinica}"
+                saved = svc.save_structured_clinical_note(
+                    selected_res_id, sel_p, safety_check, ae_status, obs_clinica
                 )
-                svc.save_clinical_note(selected_res_id, sel_p, structured_summary)
-                st.session_state[f"last_clin_{sel_p}"] = {
-                    "safety": safety_check,
-                    "ae": ae_status,
-                    "obs": obs_clinica,
-                    "author": res_obj.name
-                }
+                st.session_state[f"last_clin_{sel_p}"] = saved
                 st.success("Curso clínico validado y guardado en formato estructurado.")
 
         if f"last_clin_{sel_p}" in st.session_state:
             nc = st.session_state[f"last_clin_{sel_p}"]
             st.info(
-                f"📄 **Último Curso Clínico Validado** *(por {nc['author']})*\n\n"
+                f"📄 **Último Curso Clínico Validado** *(por {nc['author']} el {nc['updated_at']})*\n\n"
                 f"- **Seguridad:** {nc['safety']}\n"
                 f"- **Eventos Adversos:** {nc['ae']}\n"
                 f"- **Observaciones:** {nc['obs']}"
             )
+
 
 # ==============================================================================
 # PANEL D: PARTICIPANTE (CITAS ≤48H, MÚLTIPLES FECHAS, BANDEJA Y PREFERENCIAS)
@@ -599,15 +612,7 @@ elif role == "Participante":
     proto = w.protocols[p_obj.study]
     df_pac = pd.DataFrame(svc.get_visible_appointments(role, pid=selected_pid))
 
-    all_notifs = getattr(svc, "user_notifs", [])
-    pac_notifs = [n for n in all_notifs if n.get("target_type") == "PID" and n.get("target_id") == selected_pid]
-    if selected_pid in getattr(svc, "patient_notices", {}):
-        pac_notifs.insert(0, {
-            "timestamp": "Reciente",
-            "title": "Aviso de Coordinación",
-            "message": svc.patient_notices[selected_pid],
-            "level": "info"
-        })
+    pac_notifs = svc.get_notifications_for("PID", selected_pid)
     pac_reqs = [r for r in svc.requests if r.get("pid") == selected_pid and r["id"].startswith("PAC-")]
 
     tab_pac_citas, tab_pac_inbox, tab_pac_avail = st.tabs([
@@ -628,10 +633,8 @@ elif role == "Participante":
             else:
                 for _, row in df_pac.iterrows():
                     ap_id = row["ID"]
-                    ap_obj = w.appts[ap_id]
                     has_pending_req = ap_id in pending_appt_ids
-                    minutes_until = ap_obj.start - w.now
-                    within_2_days = 0 <= minutes_until <= 2 * DAY
+                    can_confirm, confirm_msg = svc.can_patient_confirm(selected_pid, ap_id)
 
                     with st.container(border=True):
                         c1, c2 = st.columns([2.2, 1.8])
@@ -643,17 +646,14 @@ elif role == "Participante":
                         else:
                             c1.caption(f"Estado actual: **{row['Estado']}**")
 
-                        # Regla: Solo confirmar en los 2 días anteriores a la prueba
                         if not has_pending_req and row["Estado"] == "PROPOSED":
-                            if within_2_days:
+                            if can_confirm:
                                 if c2.button("✅ Confirmar Asistencia", key=f"conf_{ap_id}", type="primary"):
                                     svc.confirm_appointment(selected_pid, ap_id)
                                     st.rerun()
                             else:
-                                days_left = max(1, minutes_until // DAY)
-                                c2.info(f"🔒 Confirmación disponible 2 días antes de la cita (faltan ~{days_left} días)")
+                                c2.info(f"🔒 {confirm_msg}")
 
-                        # Solicitud de cambio con múltiples opciones de fecha y franja
                         if not has_pending_req and row["Estado"] != "COMPLETED":
                             with c2.expander("🔄 Solicitar Cambio"):
                                 st.warning(
@@ -681,13 +681,12 @@ elif role == "Participante":
                                 motivo_pac = st.text_input("Motivo (opcional):", key=f"mot_{ap_id}")
 
                                 if st.button("Enviar Solicitud a Coordinación", key=f"send_req_{ap_id}", type="primary"):
-                                    opciones = [f"- Opción 1: {d1.isoformat()} ({s1})"]
+                                    options_list = [(d1, s1)]
                                     if use_opt2:
-                                        opciones.append(f"- Opción 2: {d2.isoformat()} ({s2})")
+                                        options_list.append((d2, s2))
                                     if use_opt3:
-                                        opciones.append(f"- Opción 3: {d3.isoformat()} ({s3})")
-                                    combined_slots = "\n".join(opciones)
-                                    svc.request_patient_change(selected_pid, ap_id, d1, combined_slots, motivo_pac)
+                                        options_list.append((d3, s3))
+                                    svc.request_patient_change(selected_pid, ap_id, options_list, motivo_pac)
                                     st.rerun()
 
         with col_faq:
@@ -709,11 +708,10 @@ elif role == "Participante":
                 st.info("No tienes notificaciones nuevas sobre cambios en tus citas.")
             else:
                 for n in pac_notifs:
-                    lvl = n.get("level", "info")
-                    msg = f"**[{n.get('timestamp', '')}] {n.get('title', '')}**\n\n{n.get('message', '')}"
-                    if lvl == "warning":
+                    msg = f"**[{n['timestamp']}] {n['title']}**\n\n{n['message']}"
+                    if n["level"] == "warning":
                         st.warning(msg)
-                    elif lvl == "error":
+                    elif n["level"] == "error":
                         st.error(msg)
                     else:
                         st.info(msg)
@@ -761,39 +759,7 @@ elif role == "Participante":
                 if not sel_days:
                     st.error("Debes seleccionar al menos un día disponible.")
                 else:
-                    if hasattr(svc, "update_patient_availability"):
-                        conflicts = svc.update_patient_availability(selected_pid, sel_days, av_ini, av_fin)
-                    else:
-                        s_min, e_min = hm2m(av_ini), hm2m(av_fin)
-                        new_map = {wd: [(s_min, e_min)] for wd in sel_days}
-                        w.avail[selected_pid] = new_map
-                        conflicts = [
-                            ap for ap in w.active(selected_pid)
-                            if ap.status != "COMPLETED" and ap.start >= w.now and (
-                                    iso_wd(ap.day) not in new_map or (ap.start % DAY) < s_min or (ap.end % DAY) > e_min
-                            )
-                        ]
-                        if conflicts:
-                            days_txt = ", ".join(DAYS_ES[d] for d in sorted(sel_days))
-                            days_ca = " i ".join(DAYS_CA_REV[d] for d in sorted(sel_days))
-                            req_id = f"AVAIL-{len(svc.requests)+1:03d}"
-                            svc.requests.insert(0, {
-                                "id": req_id,
-                                "tipo": "CAMBIO DISPONIBILIDAD PARTICIPANTE (CON CONFLICTO)",
-                                "status": "PENDIENTE",
-                                "created_at": fmt_hm(w.now),
-                                "pid": selected_pid,
-                                "appt_id": conflicts[0].id,
-                                "detalle": f"{selected_pid} actualizó disponibilidad a {days_txt} ({av_ini}-{av_fin}). Choca con {len(conflicts)} cita(s).",
-                                "scenario": {
-                                    "scenario_id": req_id,
-                                    "type": "LIMIT_AVAILABILITY",
-                                    "target_id": selected_pid,
-                                    "trigger_at": f"{fmt_date(w.now)}T{fmt_hm(w.now)}",
-                                    "accio": f"només {days_ca} {av_ini}-{av_fin}"
-                                }
-                            })
-
+                    conflicts = svc.update_patient_availability(selected_pid, sel_days, av_ini, av_fin)
                     if conflicts:
                         c_list = ", ".join(f"{a.id} ({fmt_date(a.start)})" for a in conflicts)
                         st.warning(
@@ -827,31 +793,8 @@ elif role == "Participante":
             )
 
             if st.button("💾 Guardar Preferencias de Visita", type="primary"):
-                if hasattr(svc, "update_patient_preferences"):
-                    svc.update_patient_preferences(selected_pid, new_pref, new_companion, extra_pref_note)
+                notified = svc.update_patient_preferences(selected_pid, new_pref, new_companion, extra_pref_note)
+                if notified:
+                    st.success("✅ Preferencias guardadas y notificadas a Coordinación para tus próximas citas.")
                 else:
-                    p_obj.preference = new_pref
-                    p_obj.companion = new_companion
-                    p_obj.attrs["nota_preferencia"] = extra_pref_note
-                    future_prop = [a for a in w.active(selected_pid) if a.status == "PROPOSED" and a.start > w.now]
-                    if future_prop:
-                        req_id = f"PREF-{len(svc.requests)+1:03d}"
-                        svc.requests.insert(0, {
-                            "id": req_id,
-                            "tipo": "ACTUALIZACIÓN DE PREFERENCIAS (PARTICIPANTE)",
-                            "status": "PENDIENTE",
-                            "created_at": fmt_hm(w.now),
-                            "pid": selected_pid,
-                            "appt_id": future_prop[0].id,
-                            "preferencia_paciente": f"- Preferencia: {new_pref}\n- Acompañante: {'Sí' if new_companion else 'No'}",
-                            "detalle": f"{selected_pid} actualizó sus preferencias de visita ('{new_pref}').",
-                            "scenario": {
-                                "scenario_id": req_id,
-                                "type": "CANCEL_APPOINTMENT",
-                                "target_id": selected_pid,
-                                "reference": future_prop[0].id,
-                                "trigger_at": f"{fmt_date(w.now)}T{fmt_hm(w.now)}",
-                                "accio": f"Reoptimizar según nueva preferencia de {selected_pid}: {new_pref}"
-                            }
-                        })
-                st.success("✅ Preferencias de visita actualizadas y sincronizadas con Coordinación.")
+                    st.success("✅ Preferencias guardadas correctamente.")
