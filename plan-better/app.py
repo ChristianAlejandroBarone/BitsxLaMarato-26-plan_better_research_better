@@ -24,7 +24,7 @@ svc: PlanBetterService = st.session_state.svc
 w = svc.world
 
 # ==============================================================================
-# 2. SELECTOR DE ROL Y CONTEXTO DE VISIBILIDAD (RBAC)
+# 2. SELECTOR DE ROL Y VISIBILIDAD (RBAC)
 # ==============================================================================
 st.sidebar.title("🏥 Plan Better")
 st.sidebar.caption("Unitat de Memòria · Sant Pau")
@@ -147,6 +147,7 @@ if role == "Coordinación":
         "📜 Historial de Auditoría"
     ])
 
+    # --- TAB 1: GANTT CON CALENDARIO Y FILTRO DE PROFESIONAL ---
     with tab_cal:
         if not df_all.empty:
             min_d = date.fromisoformat(df_all["Fecha"].min())
@@ -274,6 +275,75 @@ if role == "Coordinación":
             st.divider()
             render_incident_result(st.session_state.sim_panel_res)
 
+        if "active_incident_res" in st.session_state:
+            st.divider()
+            render_incident_result(
+                st.session_state.active_incident_res,
+                st.session_state.get("active_req_id"),
+                state_key_to_clear="active_incident_res"
+            )
+
+    # --- TAB 3: ESCENARIOS PRECARGADOS (run_scenarios) Y NUEVAS INCIDENCIAS ---
+    with tab_sim:
+        col_sc1, col_sc2 = st.columns(2)
+
+        with col_sc1:
+            st.subheader("1. Escenarios de Prueba (`incidencies.csv`)")
+            if w.incidents:
+                sc_map = {f"{s['scenario_id']} | {s['type']} ({s['target_id']}) - {s['accio'][:45]}...": s for s in w.incidents}
+                sel_sc_lbl = st.selectbox("Seleccionar escenario precargado:", list(sc_map.keys()))
+                sel_sc = sc_map[sel_sc_lbl]
+                st.caption(f"**Detalle completo:** {sel_sc['accio']} | Trigger: `{sel_sc['trigger_at']}`")
+                if st.button("▶️ Ejecutar Escenario", type="primary"):
+                    st.session_state.sim_panel_res = run_scenario(w, sel_sc)
+            else:
+                st.info("No hay escenarios en incidencies.csv.")
+
+        with col_sc2:
+            st.subheader("2. Registrar Nueva Incidencia Manual")
+            inc_type = st.selectbox("Tipo de incidencia:", [
+                "BLOCK_RESOURCE", "CANCEL_APPOINTMENT", "RESULT_DELAY", "LIMIT_AVAILABILITY", "BLOCK_GROUP"
+            ])
+            new_sc = {"scenario_id": f"MANUAL_{len(st.session_state.audit_log)+1}", "type": inc_type,
+                      "trigger_at": f"{fmt_date(w.now)}T{fmt_hm(w.now)}"}
+
+            if inc_type == "BLOCK_RESOURCE":
+                r_id = st.selectbox("Recurso:", sorted(w.resources.keys()), key="m_res")
+                d_blk = st.date_input("Fecha:", value=date(2027, 1, 18), key="m_d")
+                h_i = st.text_input("Inicio (HH:MM):", "08:00", key="m_hi")
+                h_f = st.text_input("Fin (HH:MM):", "15:00", key="m_hf")
+                new_sc.update({"target_id": r_id, "data_o_periode": d_blk.isoformat(), "inici": h_i, "fi": h_f,
+                               "accio": f"Bloqueo manual de {r_id}"})
+            elif inc_type == "CANCEL_APPOINTMENT":
+                ap_id = st.selectbox("Cita a cancelar:", sorted(w.appts.keys()), key="m_ap")
+                new_sc.update({"target_id": w.appts[ap_id].pid, "reference": ap_id,
+                               "accio": f"Cancelación manual de {ap_id}"})
+            elif inc_type == "RESULT_DELAY":
+                p_id = st.selectbox("Participante:", sorted(w.participants.keys()), key="m_pid")
+                act_id = st.selectbox("Actividad con informe:", ["A06", "A07", "A08"], key="m_act")
+                d_delay = st.number_input("Días de retraso:", min_value=1, max_value=15, value=3)
+                new_sc.update({"target_id": p_id, "reference": act_id,
+                               "accio": f"Retraso de {d_delay} dies en informe {act_id}"})
+            elif inc_type == "LIMIT_AVAILABILITY":
+                p_id = st.selectbox("Participante:", sorted(w.participants.keys()), key="m_pid2")
+                txt_av = st.text_input("Nueva disponibilidad (en catalán, ej. 'només dilluns i dimecres 09:00-13:00'):",
+                                       "només dilluns i dimecres 09:00-13:00")
+                new_sc.update({"target_id": p_id, "accio": txt_av})
+            elif inc_type == "BLOCK_GROUP":
+                g_id = st.selectbox("Grupo:", sorted(w.groups.keys()), key="m_grp")
+                d1 = st.date_input("Desde:", value=date(2027, 1, 18), key="m_g1")
+                d2 = st.date_input("Hasta:", value=date(2027, 1, 20), key="m_g2")
+                new_sc.update({"target_id": g_id, "data_o_periode": f"{d1.isoformat()}/{d2.isoformat()}",
+                               "inici": "08:00", "fi": "15:00", "accio": f"Bloqueo grupo {g_id}"})
+
+            if st.button("▶️ Simular Nueva Incidencia"):
+                st.session_state.sim_panel_res = run_scenario(w, new_sc)
+
+        if "sim_panel_res" in st.session_state:
+            st.divider()
+            render_incident_result(st.session_state.sim_panel_res, state_key_to_clear="sim_panel_res")
+
+    # --- TAB 4: AUDITORÍA ---
     with tab_log:
         if svc.audit_log:
             st.dataframe(pd.DataFrame(svc.audit_log), use_container_width=True)
@@ -290,9 +360,9 @@ elif role == "Responsable de Sección":
     sec_resources = [r for r in w.resources.values() if res_services.get(r.id) == selected_service]
     df_sec = pd.DataFrame(svc.get_visible_appointments(role, service=selected_service))
 
-    col1, col2 = st.columns([2, 1])
+    col1, col2 = st.columns([2.2, 1])
     with col1:
-        st.subheader("Agenda de la Sección")
+        st.subheader(f"Planificación Visual y Agenda — {selected_service}")
         if not df_sec.empty:
             st.dataframe(df_sec.drop(columns=["Start_DT", "End_DT", "Recursos_IDs"]), use_container_width=True)
         else:
