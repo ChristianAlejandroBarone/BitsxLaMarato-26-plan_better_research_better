@@ -10,6 +10,7 @@
       <change beforePath="$PROJECT_DIR$/plan-better/output/planbetter_state.db" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/output/planbetter_state.db" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/plan-better/planbetter/planner.py" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/planbetter/planner.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/plan-better/planbetter/timeutil.py" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/planbetter/timeutil.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plan-better/planbetter/storage.py" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/planbetter/storage.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/plan-better/planbetter/workflow.py" beforeDir="false" afterPath="$PROJECT_DIR$/plan-better/planbetter/workflow.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -68,6 +69,7 @@
     "project.structure.last.edited": "Project",
     "project.structure.proportion": "0.15",
     "project.structure.side.proportion": "0.2",
+    "git-widget-placeholder": "feature/backend-extras",
     "settings.editor.selected.configurable": "com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable"
   }
 }]]></component>
