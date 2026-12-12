@@ -33,9 +33,13 @@ class Failure:
     detail: str = ""
 
     def text(self) -> str:
-        r = ", ".join(f"{k} ({v} dies)" for k, v in self.reasons.most_common(4)) or "sense franges"
-        return (f"{self.pid}: no hi ha franja per a {self.act} a la visita {self.visit} "
-                f"entre {fmt_date(self.window[0])} i {fmt_date(self.window[1] - 1)}. Causa: {r}.")
+        r = self.reasons.most_common(1)[0][0] if self.reasons else "sense disponibilitat"
+        if not self.window or self.window[0] < DAY or self.window[1] <= DAY:
+            return f"Sense franja vàlida per {self.pid} ({self.visit}/{self.act}) dins la finestra del protocol. Causa: {r}."
+        return (
+            f"Sense franja vàlida per {self.pid} ({self.visit}/{self.act}) "
+            f"entre {fmt_date(self.window[0])} i {fmt_date(self.window[1] - 1)}. Causa: {r}."
+        )
 
 
 @dataclass
