@@ -15,6 +15,9 @@ from .models import Activity, Appointment
 from .timeutil import DAY, ceil_to, fmt_date, fmt_dt, o2d
 from .world import World
 
+from .planner_cpsat import plan_all_cpsat as plan_all
+from .planner_cpsat import plan_participant_cpsat as plan_participant
+
 STRATEGIES = ("earliest", "compact")
 D0_ORDERS = ("pref", "earliest")
 
