@@ -1156,14 +1156,36 @@ elif role == "Profesional":
 # ==============================================================================
 # PANEL D: PARTICIPANTE (CITAS ≤48H, MÚLTIPLES FECHAS, BANDEJA Y PREFERENCIAS)
 # ==============================================================================
+# ==============================================================================
+# PANEL D: PARTICIPANTE (ORDEN CRONOLÓGICO, FILTROS EN CABECERA, CARGA 5 EN 5 Y FAQ ES)
+# ==============================================================================
 elif role == "Participante":
     page_header("Portal del participante", selected_pid)
     p_obj = w.participants[selected_pid]
     proto = w.protocols[p_obj.study]
     df_pac = pd.DataFrame(svc.get_visible_appointments(role, pid=selected_pid))
 
+    # Ordenar cronológicamente (primeras citas primero, últimas al final)
+    if not df_pac.empty:
+        sort_cols = ["Start_DT"] if "Start_DT" in df_pac.columns else ["Fecha", "Inicio"]
+        df_pac = df_pac.sort_values(by=sort_cols, ascending=True).reset_index(drop=True)
+
     pac_notifs = get_actor_notifications("PID", selected_pid)
     pac_reqs = [r for r in svc.requests if r.get("pid") == selected_pid and r["id"].startswith("PAC-")]
+
+    # Diccionario de traducción al castellano para las pruebas del ensayo
+    FAQ_ES_PRUEBAS = {
+        "A01": ("Consentimiento informado", "Conversación inicial con el equipo médico para explicar el estudio y resolver dudas antes de comenzar."),
+        "A02": ("Visita neurológica y revisión clínica", "Consulta con el neurólogo/a para revisar tu estado general, medicación habitual y posibles molestias."),
+        "A03": ("Constantes y extracción de sangre", "Toma de tensión, pulso y analítica de seguridad (los resultados están disponibles en 48 horas)."),
+        "A04": ("Evaluación neuropsicológica", "Pruebas de memoria, atención y lenguaje con el neuropsicólogo/a; incluye un descanso posterior de 15 minutos."),
+        "A05": ("Resonancia magnética (RM) cerebral", "Prueba de imagen cerebral sin radiación; requiere permanecer quieto y retirar objetos metálicos."),
+        "A06": ("PET amiloide", "Prueba de imagen cerebral con trazador específico; el equipo te indicará la preparación previa."),
+        "A07": ("PET tau", "Prueba de imagen opcional (solo si se ha aceptado y se cumplen los criterios del subestudio)."),
+        "A08": ("Validación de elegibilidad / autorización", "Revisión médica de los resultados previos para confirmar que puedes continuar en el ensayo."),
+        "A09": ("Administración y observación clínica", "Sesión supervisada en hospital de día con observación clínica posterior."),
+        "A10": ("Cierre de visita y revisión", "Revisión final de la jornada y programación de las siguientes citas."),
+    }
 
     tab_pac_citas, tab_pac_inbox, tab_pac_avail = st.tabs([
         "Mis Citas e Información del Estudio",
@@ -1174,74 +1196,132 @@ elif role == "Participante":
     with tab_pac_citas:
         pending_appt_ids = svc.get_pending_appt_ids_for_patient(selected_pid)
 
-        col_citas, col_faq = st.columns([1.7, 1])
+        col_citas, col_faq = st.columns([1.75, 1])
         with col_citas:
             with card("pac-citas"):
-                st.subheader("Mis Próximas Citas")
-                if df_pac.empty:
-                    st.info("No tienes citas programadas.")
+                # Cabecera con título a la izquierda y filtros a la derecha a la misma altura
+                hdr_c1, hdr_c2, hdr_c3 = st.columns([1.35, 1, 1.1])
+                hdr_c1.subheader("Mis Próximas Citas")
+
+                status_opts = sorted(df_pac["Estado"].unique().tolist()) if not df_pac.empty else []
+                spec_col = "Servicio" if "Servicio" in df_pac.columns else None
+                spec_opts = sorted(df_pac[spec_col].unique().tolist()) if (not df_pac.empty and spec_col) else []
+                default_status = ["CONFIRMED"] if "CONFIRMED" in status_opts else []
+
+                f_status = hdr_c2.multiselect(
+                    "Estado:",
+                    options=status_opts,
+                    default=default_status,
+                    placeholder="Todos los estados",
+                    label_visibility="collapsed",
+                    key=f"pac_f_status_{selected_pid}"
+                )
+                f_spec = hdr_c3.multiselect(
+                    "Especialidad:",
+                    options=spec_opts,
+                    default=[],
+                    placeholder="Todas las especialidades",
+                    label_visibility="collapsed",
+                    key=f"pac_f_spec_{selected_pid}"
+                )
+
+                df_pac_view = df_pac.copy()
+                if not df_pac_view.empty:
+                    if f_status:
+                        df_pac_view = df_pac_view[df_pac_view["Estado"].isin(f_status)]
+                    if f_spec and spec_col:
+                        df_pac_view = df_pac_view[df_pac_view[spec_col].isin(f_spec)]
+
+                # Control de lista paginada / carga progresiva de 5 en 5
+                filter_sig = f"{selected_pid}|{','.join(sorted(f_status))}|{','.join(sorted(f_spec))}"
+                if st.session_state.get("pac_list_sig") != filter_sig:
+                    st.session_state["pac_list_sig"] = filter_sig
+                    st.session_state["pac_visible_limit"] = 5
+
+                visible_limit = st.session_state.get("pac_visible_limit", 5)
+
+                if df_pac_view.empty:
+                    st.info("No hay citas que coincidan con los filtros seleccionados.")
                 else:
-                    for _, row in df_pac.iterrows():
-                        ap_id = row["ID"]
-                        ap_obj = w.appts[ap_id]
-                        has_pending_req = ap_id in pending_appt_ids
-                        minutes_until = ap_obj.start - w.now
-                        within_2_days = 0 <= minutes_until <= 2 * DAY
+                    total_citas = len(df_pac_view)
+                    df_slice = df_pac_view.iloc[:visible_limit]
+                    st.caption(f"Mostrando {len(df_slice)} de {total_citas} cita(s) ordenadas cronológicamente.")
 
-                        with st.container(border=True):
-                            c1, c2 = st.columns([2.2, 1.8])
-                            c1.markdown(f"**{row['Fecha']} · {row['Inicio']} - {row['Fin']}**")
-                            c1.write(f"Prueba: {row['Actividad']} (Visita {row['Visita']})")
+                    # Contenedor scrolleable para navegar las citas cargadas
+                    with st.container(height=580, border=False):
+                        for _, row in df_slice.iterrows():
+                            ap_id = row["ID"]
+                            ap_obj = w.appts[ap_id]
+                            has_pending_req = ap_id in pending_appt_ids
+                            minutes_until = ap_obj.start - w.now
+                            within_2_days = 0 <= minutes_until <= 2 * DAY
+                            esp_txt = f" · {row[spec_col]}" if spec_col and pd.notna(row[spec_col]) else ""
 
-                            if has_pending_req:
-                                c1.warning("**Solicitud de cambio enviada a Coordinación** (Confirmación bloqueada hasta resolución)")
-                            else:
-                                c1.markdown(f"Estado actual: {status_pill(row['Estado'])}", unsafe_allow_html=True)
+                            with st.container(border=True):
+                                c1, c2 = st.columns([2.2, 1.8])
+                                c1.markdown(f"**{row['Fecha']} · {row['Inicio']} - {row['Fin']}**")
+                                c1.write(f"Prueba: {row['Actividad']} (Visita {row['Visita']}{esp_txt})")
 
-                            if not has_pending_req and row["Estado"] == "PROPOSED":
-                                if within_2_days:
-                                    if c2.button("Confirmar Asistencia", key=f"conf_{ap_id}", type="primary"):
-                                        svc.confirm_appointment(selected_pid, ap_id)
-                                        st.rerun()
+                                if has_pending_req:
+                                    c1.warning("**Solicitud de cambio enviada a Coordinación** (Confirmación bloqueada hasta resolución)")
                                 else:
-                                    days_left = max(1, minutes_until // DAY)
-                                    c2.info(f"Confirmación disponible 2 días antes de la cita (faltan ~{days_left} días)")
+                                    c1.markdown(f"Estado actual: {status_pill(row['Estado'])}", unsafe_allow_html=True)
 
-                            if not has_pending_req and row["Estado"] != "COMPLETED":
-                                with c2.expander("Solicitar Cambio"):
-                                    st.warning(
-                                        "**Aviso importante:** Cambiar la fecha de esta cita puede obligar a "
-                                        "reprogramar tus próximas sesiones del estudio para respetar los tiempos médicos."
-                                    )
-                                    cur_date = date.fromisoformat(row["Fecha"])
-                                    min_d_pac = date.fromisoformat(fmt_date(w.now))
-                                    franjas = ["Mañana (08:00 - 11:00)", "Mediodía (11:00 - 14:00)", "Todo el día (08:00 - 14:00)"]
+                                if not has_pending_req and row["Estado"] == "PROPOSED":
+                                    if within_2_days:
+                                        if c2.button("Confirmar Asistencia", key=f"conf_{ap_id}", type="primary"):
+                                            svc.confirm_appointment(selected_pid, ap_id)
+                                            st.rerun()
+                                    else:
+                                        days_left = max(1, minutes_until // DAY)
+                                        c2.info(f"Confirmación disponible 2 días antes de la cita (faltan ~{days_left} días)")
 
-                                    st.markdown("**Opción 1 (Preferida):**")
-                                    d1 = st.date_input("Fecha 1:", value=cur_date + timedelta(days=2), min_value=min_d_pac, key=f"d1_{ap_id}")
-                                    s1 = st.selectbox("Franja 1:", franjas, key=f"s1_{ap_id}")
+                                if not has_pending_req and row["Estado"] != "COMPLETED":
+                                    with c2.expander("Solicitar Cambio"):
+                                        st.warning(
+                                            "**Aviso importante:** Cambiar la fecha de esta cita puede obligar a "
+                                            "reprogramar tus próximas sesiones del estudio para respetar los tiempos médicos."
+                                        )
+                                        cur_date = date.fromisoformat(row["Fecha"])
+                                        min_d_pac = date.fromisoformat(fmt_date(w.now))
+                                        franjas = ["Mañana (08:00 - 11:00)", "Mediodía (11:00 - 14:00)", "Todo el día (08:00 - 14:00)"]
 
-                                    use_opt2 = st.checkbox("Añadir 2ª opción alternativa", value=True, key=f"chk2_{ap_id}")
-                                    if use_opt2:
-                                        d2 = st.date_input("Fecha 2:", value=cur_date + timedelta(days=3), min_value=min_d_pac, key=f"d2_{ap_id}")
-                                        s2 = st.selectbox("Franja 2:", franjas, key=f"s2_{ap_id}")
+                                        st.markdown("**Opción 1 (Preferida):**")
+                                        d1 = st.date_input("Fecha 1:", value=cur_date + timedelta(days=2), min_value=min_d_pac, key=f"d1_{ap_id}")
+                                        s1 = st.selectbox("Franja 1:", franjas, key=f"s1_{ap_id}")
 
-                                    use_opt3 = st.checkbox("Añadir 3ª opción alternativa", value=False, key=f"chk3_{ap_id}")
-                                    if use_opt3:
-                                        d3 = st.date_input("Fecha 3:", value=cur_date + timedelta(days=4), min_value=min_d_pac, key=f"d3_{ap_id}")
-                                        s3 = st.selectbox("Franja 3:", franjas, key=f"s3_{ap_id}")
-
-                                    motivo_pac = st.text_input("Motivo (opcional):", key=f"mot_{ap_id}")
-
-                                    if st.button("Enviar Solicitud a Coordinación", key=f"send_req_{ap_id}", type="primary"):
-                                        opciones = [f"- Opción 1: {d1.isoformat()} ({s1})"]
+                                        use_opt2 = st.checkbox("Añadir 2ª opción alternativa", value=True, key=f"chk2_{ap_id}")
                                         if use_opt2:
-                                            opciones.append(f"- Opción 2: {d2.isoformat()} ({s2})")
+                                            d2 = st.date_input("Fecha 2:", value=cur_date + timedelta(days=3), min_value=min_d_pac, key=f"d2_{ap_id}")
+                                            s2 = st.selectbox("Franja 2:", franjas, key=f"s2_{ap_id}")
+
+                                        use_opt3 = st.checkbox("Añadir 3ª opción alternativa", value=False, key=f"chk3_{ap_id}")
                                         if use_opt3:
-                                            opciones.append(f"- Opción 3: {d3.isoformat()} ({s3})")
-                                        combined_slots = "\n".join(opciones)
-                                        svc.request_patient_change(selected_pid, ap_id, d1, combined_slots, motivo_pac)
-                                        st.rerun()
+                                            d3 = st.date_input("Fecha 3:", value=cur_date + timedelta(days=4), min_value=min_d_pac, key=f"d3_{ap_id}")
+                                            s3 = st.selectbox("Franja 3:", franjas, key=f"s3_{ap_id}")
+
+                                        motivo_pac = st.text_input("Motivo (opcional):", key=f"mot_{ap_id}")
+
+                                        if st.button("Enviar Solicitud", key=f"send_req_{ap_id}", type="primary"):
+                                            opciones = [f"- Opción 1: {d1.isoformat()} ({s1})"]
+                                            if use_opt2:
+                                                opciones.append(f"- Opción 2: {d2.isoformat()} ({s2})")
+                                            if use_opt3:
+                                                opciones.append(f"- Opción 3: {d3.isoformat()} ({s3})")
+                                            combined_slots = "\n".join(opciones)
+                                            svc.request_patient_change(selected_pid, ap_id, d1, combined_slots, motivo_pac)
+                                            st.rerun()
+
+                        # Al hacer scroll hasta el final de las 5 citas cargadas, botón para traer las siguientes 5
+                        if visible_limit < total_citas:
+                            restantes = min(5, total_citas - visible_limit)
+                            if st.button(
+                                f"Cargar {restantes} citas más ({total_citas - visible_limit} restantes)",
+                                key=f"load_more_{selected_pid}_{visible_limit}",
+                                use_container_width=True,
+                            ):
+                                st.session_state["pac_visible_limit"] = visible_limit + 5
+                                st.rerun()
 
         with col_faq:
             with card("pac-faq"):
@@ -1249,11 +1329,14 @@ elif role == "Participante":
                 with st.expander("¿Debo venir acompañado/a?"):
                     st.write("Sí, es necesario acudir con acompañante para las evaluaciones." if p_obj.companion else "No es obligatorio acudir con acompañante.")
                 with st.expander("¿Qué pruebas incluye este ensayo?"):
-                    for act in proto.activities.values():
-                        st.write(f"• **{act.name}** ({act.dur} min): {act.note or 'Sin preparación especial.'}")
+                    for act_id, act in proto.activities.items():
+                        nombre_es, desc_es = FAQ_ES_PRUEBAS.get(
+                            act_id,
+                            (act.name, "Prueba programada según el calendario clínico del estudio.")
+                        )
+                        st.write(f"• **{nombre_es}** ({act.dur} min): {desc_es}")
                 with st.expander("¿Cuándo puedo confirmar mi cita?"):
                     st.write("La confirmación de asistencia se habilita automáticamente 2 días (48 horas) antes de la fecha programada.")
-
     with tab_pac_inbox:
         col_n, col_s = st.columns(2)
         with col_n:
