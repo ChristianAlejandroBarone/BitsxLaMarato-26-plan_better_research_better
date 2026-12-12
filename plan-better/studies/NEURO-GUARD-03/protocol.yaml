@@ -1,0 +1,63 @@
+# Protocol NEURO-GUARD 03 v1.0 (fictici, dades sintètiques)
+id: NEURO-GUARD-03
+version: "1.0"
+title: "Assaig neuroprotector oral (12 setmanes)"
+anchor_activity: [B, A09]       # D0 = dia real de l'activitat A09 de la visita B
+
+# Activitats opcionals (O al SoA)
+activation:
+  A07:
+    all_of: {accepta_tau: "YES", elegible_tau: "YES"}
+
+# Propietats per activitat
+activity_rules:
+  A04: {rest_after_min: 15}
+  A03: {report: {days_after: 2, at: "08:00"}}
+  A05: {report: {days_after: 1, at: "08:00"}}
+  A06: {report: {days_after: 1, at: "08:00"}}
+
+# Regles de tipus "dura" entre activitats d'una mateixa visita
+visit_rules:
+  default:
+    before:
+      - [A03, A02]
+      - [A02, A08]
+      - [A08, A09]
+    last: A10
+  S:
+    first: A01
+    needs_report:
+      A08: [A03, A05, A06]
+    different_days: [[A06, A07]]
+  B:
+    fixed_day: {A09: D0}
+
+scheduling_order: [A01, A03, A05, A06, A07, A04, A02, A08, A09, A10]
+
+capture:
+  Neurologia:
+    A01: [consentiment signat i data, versió del document Neuro-Guard]
+    A02: [situació clínica, adherència tractament oral, revisió AE actius, observacions]
+    A08: [resultats revisats, autorització dispensació oral, observacions]
+    A10: [resum de la visita, tasques pendents, següent visita]
+  Infermeria:
+    A03: [constants vitals, hora d'extracció analítica seguretat, incidències]
+    A09: [hora primera presa supervisada (45 min), tolerància immediata, incidències]
+  Neuropsicologia:
+    A04: [puntuacions bateria ampliada (90 min), observacions, descans realitzat]
+  Imatge:
+    A05: [data RM basal/control, incidències, informe (data i hora de disponibilitat)]
+    A06: [data PET amiloide, incidències, informe (data i hora de disponibilitat)]
+    A07: [data PET tau exploratori, incidències]
+
+faq:
+  A01: "Conversa inicial amb el neuròleg per explicar l'estudi neuroprotector oral i signar el consentiment."
+  A02: "Control neurològic per revisar l'evolució clínica i el compliment de la medicació de l'estudi."
+  A03: "Control de constants vitals i analítica de seguretat."
+  A04: "Bateria neuropsicològica ampliada (90 minuts) per avaluar memòria, llenguatge i atenció; inclou descans posterior."
+  A05: "Ressonància magnètica cerebral de control estructural."
+  A06: "PET amiloide de selecció inicial."
+  A07: "PET tau exploratori opcional a la visita de selecció."
+  A08: "Validació clínica dels resultats abans de lliurar la medicació de l'estudi."
+  A09: "Primera presa supervisada a l'hospital de dia amb observació de tolerància durant 45 minuts."
+  A10: "Revisió final de la visita i lliurament del recordatori per a la propera sessió."

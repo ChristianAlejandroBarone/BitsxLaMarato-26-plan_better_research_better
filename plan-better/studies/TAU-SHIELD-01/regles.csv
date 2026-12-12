@@ -1,0 +1,12 @@
+﻿rule_id,type,descripcio
+R01,HARD,Consentiment A01 abans de la resta de proves de selecció; cap activitat de recerca abans.
+R02,HARD,"S dins D0-21..D0-1; B dins D0-2..D0+2, amb A09 exactament D0; altres finestres segons visites."
+R03,HARD,A03 abans d A02 en cada visita; A08 després A02 i resultats requerits; A10 últim després de totes les activitats activades.
+R04,HARD,S: A08 després informes A03 A05 A07; PET tau obligatori. A10 tanca S abans de B.
+R05,HARD,B W4 W8 W12: A08 després A02 i A03; A09 després A08; RM W4/W12 amb informe abans A08.
+R06,HARD,PET tau obligatori a S i W16; PET amiloide opcional a S en dia diferent del PET tau.
+R07,HARD,Cap solapament participant ni recurs. Reserva completa en FREE; afegir 10 min postactivitat a cada recurs.
+R08,HARD,"A04 descans posterior 15 min; trasllat mínim 5 min A/A o B/B, 15 min A/B."
+R09,HARD,Respectar disponibilitat participant i acompanyant; A03 informe 08:00 D+2; RM/PET informe 08:00 D+1.
+R12,HARD,Les visites segueixen l'ordre del SoA; no iniciar una visita fins al tancament de l'anterior.
+P01,SOFT,"Minimitzar dies presencials, esperes, desplaçaments i desviació D0 preferit."
