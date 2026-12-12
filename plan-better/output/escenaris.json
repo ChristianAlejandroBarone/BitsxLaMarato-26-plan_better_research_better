@@ -1,0 +1,2915 @@
+{
+ "E01": {
+  "scenario_id": "E01",
+  "type": "BLOCK_RESOURCE",
+  "target": "RM01",
+  "trigger_at": "2027-02-01T12:00",
+  "description": "Avaria RM: anul·lar AP002, alliberar reserva a RM i sala, bloquejar equip; replanificar",
+  "notes": [
+   "RM01 fora de servei el 2027-02-02 de 09:00 a 13:00",
+   "S'anul·la AP002 i s'alliberen les seves reserves"
+  ],
+  "affected": [
+   {
+    "id": "AP002",
+    "pid": "P001",
+    "visit": "S",
+    "act": "A05",
+    "start": "2027-02-02 09:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "Cancel·lada"
+    ]
+   },
+   {
+    "id": "AP167",
+    "pid": "P003",
+    "visit": "S",
+    "act": "A05",
+    "start": "2027-02-02 10:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A05: RM01 no és lliure el 2027-02-02 10:00-11:00"
+    ]
+   },
+   {
+    "id": "AP267",
+    "pid": "P005",
+    "visit": "S",
+    "act": "A05",
+    "start": "2027-02-02 11:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A05: RM01 no és lliure el 2027-02-02 11:00-12:00"
+    ]
+   }
+  ],
+  "affected_participants": [
+   "P001",
+   "P003",
+   "P005"
+  ],
+  "alternatives": [
+   {
+    "key": "min_changes",
+    "name": "Menys canvis",
+    "labels": [
+     "Menys canvis"
+    ],
+    "feasible": true,
+    "changes": [
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A05",
+      "kind": "REPROGRAMADA",
+      "old": {
+       "id": "AP002",
+       "start": "2027-02-02 09:00",
+       "end": "09:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP593",
+       "start": "2027-02-02 13:00",
+       "end": "13:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 0.2
+     },
+     {
+      "pid": "P003",
+      "visit": "S",
+      "act": "A05",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP167",
+       "start": "2027-02-02 10:00",
+       "end": "10:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP594",
+       "start": "2027-02-04 10:00",
+       "end": "10:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 2.0
+     },
+     {
+      "pid": "P005",
+      "visit": "S",
+      "act": "A05",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP267",
+       "start": "2027-02-02 11:00",
+       "end": "11:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP595",
+       "start": "2027-02-04 11:00",
+       "end": "11:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 2.0
+     }
+    ],
+    "metrics": {
+     "appointments_changed": 3,
+     "confirmed_affected": 3,
+     "other_participants_changed": 0,
+     "max_delay_days": 2.0,
+     "visit_close_shift_days": {
+      "P001": {
+       "S": 0.0
+      },
+      "P003": {
+       "S": 0.0
+      },
+      "P005": {
+       "S": 0.0
+      }
+     },
+     "days_after": 51,
+     "days_before": 49,
+     "wait_min_after": 1290,
+     "wait_min_before": 1255,
+     "d0_shift_days": {
+      "P001": 0,
+      "P003": 0,
+      "P005": 0
+     },
+     "resources_involved": [
+      "RM01",
+      "RM_SALA"
+     ],
+     "participants_unresolved": [],
+     "last_date": "2027-08-10"
+    },
+    "failures": {},
+    "unresolved": []
+   },
+   {
+    "key": "first_date",
+    "name": "Primera data possible",
+    "labels": [
+     "Primera data possible"
+    ],
+    "feasible": true,
+    "changes": [
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A05",
+      "kind": "REPROGRAMADA",
+      "old": {
+       "id": "AP002",
+       "start": "2027-02-02 09:00",
+       "end": "09:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP593",
+       "start": "2027-02-02 13:00",
+       "end": "13:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 0.2
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A08",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP008",
+       "start": "2027-02-05 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP594",
+       "start": "2027-02-04 08:00",
+       "end": "08:20",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -1.1
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A10",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP009",
+       "start": "2027-02-05 10:45",
+       "end": "11:05",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP595",
+       "start": "2027-02-05 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     },
+     {
+      "pid": "P003",
+      "visit": "S",
+      "act": "A05",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP167",
+       "start": "2027-02-02 10:00",
+       "end": "10:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP596",
+       "start": "2027-02-04 10:00",
+       "end": "10:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 2.0
+     },
+     {
+      "pid": "P003",
+      "visit": "S",
+      "act": "A08",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP172",
+       "start": "2027-02-10 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP597",
+       "start": "2027-02-09 09:30",
+       "end": "09:50",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -1.0
+     },
+     {
+      "pid": "P003",
+      "visit": "S",
+      "act": "A10",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP173",
+       "start": "2027-02-10 10:40",
+       "end": "11:00",
+       "res": [
+        "NEU02",
+        "CON02"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP598",
+       "start": "2027-02-10 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     },
+     {
+      "pid": "P005",
+      "visit": "S",
+      "act": "A05",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP267",
+       "start": "2027-02-02 11:00",
+       "end": "11:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP599",
+       "start": "2027-02-04 11:00",
+       "end": "11:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 2.0
+     },
+     {
+      "pid": "P005",
+      "visit": "S",
+      "act": "A08",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP272",
+       "start": "2027-02-26 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON02"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP600",
+       "start": "2027-02-22 08:30",
+       "end": "08:50",
+       "res": [
+        "NEU01",
+        "CON02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -4.1
+     },
+     {
+      "pid": "P005",
+      "visit": "S",
+      "act": "A10",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP273",
+       "start": "2027-02-26 10:45",
+       "end": "11:05",
+       "res": [
+        "NEU02",
+        "CON02"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP601",
+       "start": "2027-02-26 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     }
+    ],
+    "metrics": {
+     "appointments_changed": 9,
+     "confirmed_affected": 9,
+     "other_participants_changed": 0,
+     "max_delay_days": 2.0,
+     "visit_close_shift_days": {
+      "P001": {
+       "S": 0.0
+      },
+      "P003": {
+       "S": 0.0
+      },
+      "P005": {
+       "S": 0.0
+      }
+     },
+     "days_after": 54,
+     "days_before": 49,
+     "wait_min_after": 1265,
+     "wait_min_before": 1255,
+     "d0_shift_days": {
+      "P001": 0,
+      "P003": 0,
+      "P005": 0
+     },
+     "resources_involved": [
+      "CON01",
+      "CON02",
+      "NEU01",
+      "NEU02",
+      "RM01",
+      "RM_SALA"
+     ],
+     "participants_unresolved": [],
+     "last_date": "2027-08-10"
+    },
+    "failures": {},
+    "unresolved": []
+   },
+   {
+    "key": "fewer_days",
+    "name": "Menys dies i esperes",
+    "labels": [
+     "Menys dies i esperes"
+    ],
+    "feasible": true,
+    "changes": [
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A05",
+      "kind": "REPROGRAMADA",
+      "old": {
+       "id": "AP002",
+       "start": "2027-02-02 09:00",
+       "end": "09:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP593",
+       "start": "2027-02-02 13:00",
+       "end": "13:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 0.2
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A08",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP008",
+       "start": "2027-02-05 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP596",
+       "start": "2027-02-05 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 0.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A10",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP009",
+       "start": "2027-02-05 10:45",
+       "end": "11:05",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP597",
+       "start": "2027-02-05 10:45",
+       "end": "11:05",
+       "res": [
+        "NEU02",
+        "CON02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 0.0
+     },
+     {
+      "pid": "P003",
+      "visit": "S",
+      "act": "A05",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP167",
+       "start": "2027-02-02 10:00",
+       "end": "10:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP600",
+       "start": "2027-02-04 10:00",
+       "end": "10:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 2.0
+     },
+     {
+      "pid": "P003",
+      "visit": "S",
+      "act": "A04",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP170",
+       "start": "2027-02-02 11:05",
+       "end": "12:20",
+       "res": [
+        "NPS01",
+        "NPSALA01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP603",
+       "start": "2027-02-02 10:55",
+       "end": "12:10",
+       "res": [
+        "NPS01",
+        "NPSALA02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     },
+     {
+      "pid": "P003",
+      "visit": "S",
+      "act": "A02",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP171",
+       "start": "2027-02-02 13:00",
+       "end": "13:45",
+       "res": [
+        "NEU01",
+        "CON02"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP604",
+       "start": "2027-02-02 09:10",
+       "end": "09:55",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.2
+     },
+     {
+      "pid": "P003",
+      "visit": "S",
+      "act": "A08",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP172",
+       "start": "2027-02-10 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP605",
+       "start": "2027-02-10 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 0.0
+     },
+     {
+      "pid": "P003",
+      "visit": "S",
+      "act": "A10",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP173",
+       "start": "2027-02-10 10:40",
+       "end": "11:00",
+       "res": [
+        "NEU02",
+        "CON02"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP606",
+       "start": "2027-02-10 10:40",
+       "end": "11:00",
+       "res": [
+        "NEU01",
+        "CON02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 0.0
+     },
+     {
+      "pid": "P005",
+      "visit": "S",
+      "act": "A04",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP270",
+       "start": "2027-02-02 09:30",
+       "end": "10:45",
+       "res": [
+        "NPS01",
+        "NPSALA02"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP610",
+       "start": "2027-02-04 08:00",
+       "end": "09:15",
+       "res": [
+        "NPS02",
+        "NPSALA02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 1.9
+     },
+     {
+      "pid": "P005",
+      "visit": "S",
+      "act": "A05",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP267",
+       "start": "2027-02-02 11:00",
+       "end": "11:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP607",
+       "start": "2027-02-04 11:00",
+       "end": "11:50",
+       "res": [
+        "RM01",
+        "RM_SALA"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 2.0
+     }
+    ],
+    "metrics": {
+     "appointments_changed": 10,
+     "confirmed_affected": 10,
+     "other_participants_changed": 0,
+     "max_delay_days": 2.0,
+     "visit_close_shift_days": {
+      "P001": {
+       "S": 0.0
+      },
+      "P003": {
+       "S": 0.0
+      },
+      "P005": {
+       "S": 0.0
+      }
+     },
+     "days_after": 50,
+     "days_before": 49,
+     "wait_min_after": 1300,
+     "wait_min_before": 1255,
+     "d0_shift_days": {
+      "P001": 0,
+      "P003": 0,
+      "P005": 0
+     },
+     "resources_involved": [
+      "CON01",
+      "CON02",
+      "NEU01",
+      "NEU02",
+      "NPS01",
+      "NPS02",
+      "NPSALA01",
+      "NPSALA02",
+      "RM01",
+      "RM_SALA"
+     ],
+     "participants_unresolved": [],
+     "last_date": "2027-08-10"
+    },
+    "failures": {},
+    "unresolved": []
+   }
+  ],
+  "capacity_alert": null,
+  "feasible": true
+ },
+ "E02": {
+  "scenario_id": "E02",
+  "type": "CANCEL_APPOINTMENT",
+  "target": "P001",
+  "trigger_at": "2027-01-31T12:00",
+  "description": "Participant cancel·la consentiment: alliberar AP001, replanificar A01 abans de qualsevol altra prova",
+  "notes": [
+   "P001 cancel·la AP001"
+  ],
+  "affected": [
+   {
+    "id": "AP001",
+    "pid": "P001",
+    "visit": "S",
+    "act": "A01",
+    "start": "2027-02-01 09:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "Cancel·lada"
+    ]
+   }
+  ],
+  "affected_participants": [
+   "P001"
+  ],
+  "alternatives": [
+   {
+    "key": "min_changes",
+    "name": "Menys canvis",
+    "labels": [
+     "Menys canvis"
+    ],
+    "feasible": true,
+    "changes": [
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A01",
+      "kind": "REPROGRAMADA",
+      "old": {
+       "id": "AP001",
+       "start": "2027-02-01 09:00",
+       "end": "09:30",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP593",
+       "start": "2027-02-01 08:40",
+       "end": "09:10",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     }
+    ],
+    "metrics": {
+     "appointments_changed": 1,
+     "confirmed_affected": 1,
+     "other_participants_changed": 0,
+     "max_delay_days": 0.0,
+     "visit_close_shift_days": {
+      "P001": {
+       "S": 0.0
+      }
+     },
+     "days_after": 17,
+     "days_before": 17,
+     "wait_min_after": 480,
+     "wait_min_before": 460,
+     "d0_shift_days": {
+      "P001": 0
+     },
+     "resources_involved": [
+      "CON01",
+      "NEU01"
+     ],
+     "participants_unresolved": [],
+     "last_date": "2027-07-27"
+    },
+    "failures": {},
+    "unresolved": []
+   },
+   {
+    "key": "first_date",
+    "name": "Primera data possible",
+    "labels": [
+     "Primera data possible"
+    ],
+    "feasible": true,
+    "changes": [
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A01",
+      "kind": "REPROGRAMADA",
+      "old": {
+       "id": "AP001",
+       "start": "2027-02-01 09:00",
+       "end": "09:30",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP593",
+       "start": "2027-02-01 08:40",
+       "end": "09:10",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A03",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP003",
+       "start": "2027-02-01 09:35",
+       "end": "10:05",
+       "res": [
+        "INF02",
+        "BOX01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP594",
+       "start": "2027-02-01 09:15",
+       "end": "09:45",
+       "res": [
+        "INF02",
+        "BOX01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A02",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP007",
+       "start": "2027-02-01 10:10",
+       "end": "10:55",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP599",
+       "start": "2027-02-01 09:50",
+       "end": "10:35",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A08",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP008",
+       "start": "2027-02-05 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP600",
+       "start": "2027-02-04 08:00",
+       "end": "08:20",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -1.1
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A10",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP009",
+       "start": "2027-02-05 10:45",
+       "end": "11:05",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP601",
+       "start": "2027-02-05 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     }
+    ],
+    "metrics": {
+     "appointments_changed": 5,
+     "confirmed_affected": 5,
+     "other_participants_changed": 0,
+     "max_delay_days": 0.0,
+     "visit_close_shift_days": {
+      "P001": {
+       "S": 0.0
+      }
+     },
+     "days_after": 18,
+     "days_before": 17,
+     "wait_min_after": 470,
+     "wait_min_before": 460,
+     "d0_shift_days": {
+      "P001": 0
+     },
+     "resources_involved": [
+      "BOX01",
+      "CON01",
+      "CON02",
+      "INF02",
+      "NEU01",
+      "NEU02"
+     ],
+     "participants_unresolved": [],
+     "last_date": "2027-07-27"
+    },
+    "failures": {},
+    "unresolved": []
+   },
+   {
+    "key": "fewer_days",
+    "name": "Menys dies i esperes",
+    "labels": [
+     "Menys dies i esperes"
+    ],
+    "feasible": true,
+    "changes": [
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A01",
+      "kind": "REPROGRAMADA",
+      "old": {
+       "id": "AP001",
+       "start": "2027-02-01 09:00",
+       "end": "09:30",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP593",
+       "start": "2027-02-01 08:40",
+       "end": "09:10",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A03",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP003",
+       "start": "2027-02-01 09:35",
+       "end": "10:05",
+       "res": [
+        "INF02",
+        "BOX01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP594",
+       "start": "2027-02-01 09:15",
+       "end": "09:45",
+       "res": [
+        "INF02",
+        "BOX01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A02",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP007",
+       "start": "2027-02-01 10:10",
+       "end": "10:55",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP599",
+       "start": "2027-02-01 09:50",
+       "end": "10:35",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A08",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP008",
+       "start": "2027-02-05 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP600",
+       "start": "2027-02-05 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 0.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A10",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP009",
+       "start": "2027-02-05 10:45",
+       "end": "11:05",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP601",
+       "start": "2027-02-05 10:45",
+       "end": "11:05",
+       "res": [
+        "NEU02",
+        "CON02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 0.0
+     }
+    ],
+    "metrics": {
+     "appointments_changed": 5,
+     "confirmed_affected": 5,
+     "other_participants_changed": 0,
+     "max_delay_days": 0.0,
+     "visit_close_shift_days": {
+      "P001": {
+       "S": 0.0
+      }
+     },
+     "days_after": 17,
+     "days_before": 17,
+     "wait_min_after": 480,
+     "wait_min_before": 460,
+     "d0_shift_days": {
+      "P001": 0
+     },
+     "resources_involved": [
+      "BOX01",
+      "CON01",
+      "CON02",
+      "INF02",
+      "NEU01",
+      "NEU02"
+     ],
+     "participants_unresolved": [],
+     "last_date": "2027-07-27"
+    },
+    "failures": {},
+    "unresolved": []
+   }
+  ],
+  "capacity_alert": null,
+  "feasible": true
+ },
+ "E03": {
+  "scenario_id": "E03",
+  "type": "BLOCK_RESOURCE",
+  "target": "PET01",
+  "trigger_at": "2027-02-01T08:00",
+  "description": "PET fora de servei durant tota la jornada",
+  "notes": [
+   "PET01 fora de servei el 2027-02-03 de 08:00 a 14:00"
+  ],
+  "affected": [
+   {
+    "id": "AP004",
+    "pid": "P001",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-03 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06: PET01 no és lliure el 2027-02-03 08:00-10:10"
+    ]
+   },
+   {
+    "id": "AP057",
+    "pid": "P002",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-03 10:10",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06: PET01 no és lliure el 2027-02-03 10:10-12:20"
+    ]
+   }
+  ],
+  "affected_participants": [
+   "P001",
+   "P002"
+  ],
+  "alternatives": [
+   {
+    "key": "min_changes",
+    "name": "Menys canvis",
+    "labels": [
+     "Menys canvis",
+     "Primera data possible",
+     "Menys dies i esperes"
+    ],
+    "feasible": false,
+    "changes": [],
+    "metrics": {
+     "appointments_changed": 0,
+     "confirmed_affected": 0,
+     "other_participants_changed": 0,
+     "max_delay_days": 0.0,
+     "visit_close_shift_days": {},
+     "days_after": 35,
+     "days_before": 35,
+     "wait_min_after": 855,
+     "wait_min_before": 855,
+     "d0_shift_days": {
+      "P001": 0,
+      "P002": 0
+     },
+     "resources_involved": [],
+     "participants_unresolved": [
+      "P001",
+      "P002"
+     ],
+     "last_date": "2027-07-29"
+    },
+    "failures": {
+     "P001": "P001: no hi ha franja per a A07 a la visita S entre 2027-02-01 i 2027-02-14. Causa: sense capacitat de PET (9 dies), participant no disponible aquest dia (4 dies), ha de ser un altre dia (1 dies).",
+     "P002": "P002: no hi ha franja per a A06 a la visita S entre 2027-02-01 i 2027-02-16. Causa: sense capacitat de PET (9 dies), participant no disponible aquest dia (7 dies)."
+    },
+    "unresolved": [
+     {
+      "rule": "R07",
+      "pid": "P001",
+      "msg": "A06: PET01 no és lliure el 2027-02-03 08:00-10:10",
+      "appts": [
+       "AP004"
+      ],
+      "release": [
+       "AP004"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P002",
+      "msg": "A06: PET01 no és lliure el 2027-02-03 10:10-12:20",
+      "appts": [
+       "AP057"
+      ],
+      "release": [
+       "AP057"
+      ]
+     }
+    ]
+   }
+  ],
+  "capacity_alert": {
+   "scenario_id": "E03",
+   "participants_at_risk": [
+    {
+     "pid": "P001",
+     "visit": "S",
+     "act": "A07",
+     "window_from": "2027-02-01",
+     "window_to": "2027-02-14",
+     "cause": "sense capacitat de PET",
+     "text": "P001: no hi ha franja per a A07 a la visita S entre 2027-02-01 i 2027-02-14. Causa: sense capacitat de PET (9 dies), participant no disponible aquest dia (4 dies), ha de ser un altre dia (1 dies)."
+    },
+    {
+     "pid": "P002",
+     "visit": "S",
+     "act": "A06",
+     "window_from": "2027-02-01",
+     "window_to": "2027-02-16",
+     "cause": "sense capacitat de PET",
+     "text": "P002: no hi ha franja per a A06 a la visita S entre 2027-02-01 i 2027-02-16. Causa: sense capacitat de PET (9 dies), participant no disponible aquest dia (7 dies)."
+    }
+   ],
+   "windows_at_risk": [
+    {
+     "pid": "P001",
+     "visit": "S",
+     "from": "2027-02-01",
+     "to": "2027-02-14"
+    },
+    {
+     "pid": "P002",
+     "visit": "S",
+     "from": "2027-02-01",
+     "to": "2027-02-16"
+    }
+   ],
+   "no_automatic_changes": "R11: el sistema no amplia finestres ni omet proves obligatòries; cal decisió humana.",
+   "limiting": {
+    "type": "RECURS",
+    "id": "PET",
+    "resources": [
+     "PET01"
+    ]
+   },
+   "capacity": {
+    "group": "PET",
+    "sessions_to_place": 3,
+    "minutes_needed": 390,
+    "minutes_available_in_windows": 130,
+    "extra_minutes": 260,
+    "extra_sessions_estimated": 2,
+    "session_length_min": 130,
+    "period": "2027-02-01..2027-02-16"
+   },
+   "message": "Recurs limitant: PET. 2 participant(s) amb finestres en risc. Cal col·locar 3 sessions (390 min) i només hi ha 130 min disponibles entre 2027-02-01..2027-02-16. Capacitat addicional estimada: 2 franges de 130 min de PET (≈ 4.3 h)."
+  },
+  "feasible": false
+ },
+ "E04": {
+  "scenario_id": "E04",
+  "type": "RESULT_DELAY",
+  "target": "P001",
+  "trigger_at": "2027-02-01T08:00",
+  "description": "Afegir 3 dies naturals a disponibilitat informe RM de selecció",
+  "notes": [
+   "L'informe de A05 de P001 a la visita S s'endarrereix 3 dies naturals"
+  ],
+  "affected": [
+   {
+    "id": "AP008",
+    "pid": "P001",
+    "visit": "S",
+    "act": "A08",
+    "start": "2027-02-05 10:15",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A08 (S) comença 2027-02-05 10:15 abans de l'informe de A05 (2027-02-06 08:00)"
+    ]
+   }
+  ],
+  "affected_participants": [
+   "P001"
+  ],
+  "alternatives": [
+   {
+    "key": "min_changes",
+    "name": "Menys canvis",
+    "labels": [
+     "Menys canvis",
+     "Primera data possible"
+    ],
+    "feasible": true,
+    "changes": [
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A08",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP008",
+       "start": "2027-02-05 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP593",
+       "start": "2027-02-08 10:00",
+       "end": "10:20",
+       "res": [
+        "NEU01",
+        "CON02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 3.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A10",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP009",
+       "start": "2027-02-05 10:45",
+       "end": "11:05",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP594",
+       "start": "2027-02-08 10:30",
+       "end": "10:50",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 3.0
+     }
+    ],
+    "metrics": {
+     "appointments_changed": 2,
+     "confirmed_affected": 2,
+     "other_participants_changed": 0,
+     "max_delay_days": 3.0,
+     "visit_close_shift_days": {
+      "P001": {
+       "S": 3.0
+      }
+     },
+     "days_after": 18,
+     "days_before": 17,
+     "wait_min_after": 445,
+     "wait_min_before": 460,
+     "d0_shift_days": {
+      "P001": 0
+     },
+     "resources_involved": [
+      "CON01",
+      "CON02",
+      "NEU01",
+      "NEU02"
+     ],
+     "participants_unresolved": [],
+     "last_date": "2027-07-27"
+    },
+    "failures": {},
+    "unresolved": []
+   },
+   {
+    "key": "fewer_days",
+    "name": "Menys dies i esperes",
+    "labels": [
+     "Menys dies i esperes"
+    ],
+    "feasible": true,
+    "changes": [
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A01",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP001",
+       "start": "2027-02-01 09:00",
+       "end": "09:30",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP593",
+       "start": "2027-02-01 08:40",
+       "end": "09:10",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A03",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP003",
+       "start": "2027-02-01 09:35",
+       "end": "10:05",
+       "res": [
+        "INF02",
+        "BOX01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP594",
+       "start": "2027-02-01 09:15",
+       "end": "09:45",
+       "res": [
+        "INF02",
+        "BOX01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A02",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP007",
+       "start": "2027-02-01 10:10",
+       "end": "10:55",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP599",
+       "start": "2027-02-01 09:50",
+       "end": "10:35",
+       "res": [
+        "NEU01",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": -0.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A08",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP008",
+       "start": "2027-02-05 10:15",
+       "end": "10:35",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP600",
+       "start": "2027-02-08 10:00",
+       "end": "10:20",
+       "res": [
+        "NEU01",
+        "CON02"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 3.0
+     },
+     {
+      "pid": "P001",
+      "visit": "S",
+      "act": "A10",
+      "kind": "MOGUDA",
+      "old": {
+       "id": "AP009",
+       "start": "2027-02-05 10:45",
+       "end": "11:05",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "CONFIRMED"
+      },
+      "new": {
+       "id": "AP601",
+       "start": "2027-02-08 10:30",
+       "end": "10:50",
+       "res": [
+        "NEU02",
+        "CON01"
+       ],
+       "status": "PROPOSED"
+      },
+      "was_confirmed": true,
+      "shift_days": 3.0
+     }
+    ],
+    "metrics": {
+     "appointments_changed": 5,
+     "confirmed_affected": 5,
+     "other_participants_changed": 0,
+     "max_delay_days": 3.0,
+     "visit_close_shift_days": {
+      "P001": {
+       "S": 3.0
+      }
+     },
+     "days_after": 18,
+     "days_before": 17,
+     "wait_min_after": 465,
+     "wait_min_before": 460,
+     "d0_shift_days": {
+      "P001": 0
+     },
+     "resources_involved": [
+      "BOX01",
+      "CON01",
+      "CON02",
+      "INF02",
+      "NEU01",
+      "NEU02"
+     ],
+     "participants_unresolved": [],
+     "last_date": "2027-07-27"
+    },
+    "failures": {},
+    "unresolved": []
+   }
+  ],
+  "capacity_alert": null,
+  "feasible": true
+ },
+ "E05": {
+  "scenario_id": "E05",
+  "type": "LIMIT_AVAILABILITY",
+  "target": "P003",
+  "trigger_at": "2027-02-01T08:00",
+  "description": "Substituir disponibilitat per dimarts i divendres 08:00-12:00; comprovar inviabilitat o replanificar",
+  "notes": [
+   "P003 només disponible dimarts, divendres de 08:00 a 12:00"
+  ],
+  "affected": [
+   {
+    "id": "AP170",
+    "pid": "P003",
+    "visit": "S",
+    "act": "A04",
+    "start": "2027-02-02 11:05",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A04 el 2027-02-02 11:05 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP171",
+    "pid": "P003",
+    "visit": "S",
+    "act": "A02",
+    "start": "2027-02-02 13:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A02 el 2027-02-02 13:00 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP168",
+    "pid": "P003",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-05 10:10",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06 el 2027-02-05 10:10 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP169",
+    "pid": "P003",
+    "visit": "S",
+    "act": "A07",
+    "start": "2027-02-10 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A07 el 2027-02-10 08:00 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP172",
+    "pid": "P003",
+    "visit": "S",
+    "act": "A08",
+    "start": "2027-02-10 10:15",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A08 el 2027-02-10 10:15 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP173",
+    "pid": "P003",
+    "visit": "S",
+    "act": "A10",
+    "start": "2027-02-10 10:40",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A10 el 2027-02-10 10:40 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP182",
+    "pid": "P003",
+    "visit": "B",
+    "act": "A04",
+    "start": "2027-02-24 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A04 el 2027-02-24 08:00 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP183",
+    "pid": "P003",
+    "visit": "B",
+    "act": "A10",
+    "start": "2027-02-24 09:30",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A10 el 2027-02-24 09:30 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP187",
+    "pid": "P003",
+    "visit": "W4",
+    "act": "A09",
+    "start": "2027-03-19 10:55",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A09 el 2027-03-19 10:55 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP188",
+    "pid": "P003",
+    "visit": "W4",
+    "act": "A10",
+    "start": "2027-03-19 13:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A10 el 2027-03-19 13:00 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP192",
+    "pid": "P003",
+    "visit": "W8",
+    "act": "A08",
+    "start": "2027-04-21 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A08 el 2027-04-21 08:00 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP193",
+    "pid": "P003",
+    "visit": "W8",
+    "act": "A09",
+    "start": "2027-04-21 08:25",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A09 el 2027-04-21 08:25 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP194",
+    "pid": "P003",
+    "visit": "W8",
+    "act": "A10",
+    "start": "2027-04-21 10:30",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A10 el 2027-04-21 10:30 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP199",
+    "pid": "P003",
+    "visit": "W12",
+    "act": "A09",
+    "start": "2027-05-12 10:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A09 el 2027-05-12 10:00 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP200",
+    "pid": "P003",
+    "visit": "W12",
+    "act": "A10",
+    "start": "2027-05-12 12:05",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A10 el 2027-05-12 12:05 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP204",
+    "pid": "P003",
+    "visit": "W16",
+    "act": "A08",
+    "start": "2027-06-09 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A08 el 2027-06-09 08:00 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP205",
+    "pid": "P003",
+    "visit": "W16",
+    "act": "A09",
+    "start": "2027-06-09 09:30",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A09 el 2027-06-09 09:30 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP206",
+    "pid": "P003",
+    "visit": "W16",
+    "act": "A10",
+    "start": "2027-06-09 11:35",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A10 el 2027-06-09 11:35 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP210",
+    "pid": "P003",
+    "visit": "W20",
+    "act": "A09",
+    "start": "2027-07-06 10:20",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A09 el 2027-07-06 10:20 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP211",
+    "pid": "P003",
+    "visit": "W20",
+    "act": "A10",
+    "start": "2027-07-06 12:25",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A10 el 2027-07-06 12:25 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP214",
+    "pid": "P003",
+    "visit": "W24",
+    "act": "A07",
+    "start": "2027-08-04 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A07 el 2027-08-04 08:00 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP216",
+    "pid": "P003",
+    "visit": "W24",
+    "act": "A02",
+    "start": "2027-08-04 10:15",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A02 el 2027-08-04 10:15 fora de la disponibilitat del participant"
+    ]
+   },
+   {
+    "id": "AP217",
+    "pid": "P003",
+    "visit": "W24",
+    "act": "A10",
+    "start": "2027-08-04 11:10",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A10 el 2027-08-04 11:10 fora de la disponibilitat del participant"
+    ]
+   }
+  ],
+  "affected_participants": [
+   "P003"
+  ],
+  "alternatives": [
+   {
+    "key": "min_changes",
+    "name": "Menys canvis",
+    "labels": [
+     "Menys canvis",
+     "Primera data possible",
+     "Menys dies i esperes"
+    ],
+    "feasible": false,
+    "changes": [],
+    "metrics": {
+     "appointments_changed": 0,
+     "confirmed_affected": 0,
+     "other_participants_changed": 0,
+     "max_delay_days": 0.0,
+     "visit_close_shift_days": {},
+     "days_after": 16,
+     "days_before": 16,
+     "wait_min_after": 535,
+     "wait_min_before": 535,
+     "d0_shift_days": {
+      "P003": 0
+     },
+     "resources_involved": [],
+     "participants_unresolved": [
+      "P003"
+     ],
+     "last_date": "2027-08-04"
+    },
+    "failures": {
+     "P003": "P003: no hi ha franja per a A06 a la visita S entre 2027-02-02 i 2027-02-21. Causa: participant no disponible aquest dia (14 dies), sense capacitat de PET (5 dies), recursos lliures fora de la disponibilitat del participant (1 dies)."
+    },
+    "unresolved": [
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A04 el 2027-02-02 11:05 fora de la disponibilitat del participant",
+      "appts": [
+       "AP170"
+      ],
+      "release": [
+       "AP170"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A02 el 2027-02-02 13:00 fora de la disponibilitat del participant",
+      "appts": [
+       "AP171"
+      ],
+      "release": [
+       "AP171"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A06 el 2027-02-05 10:10 fora de la disponibilitat del participant",
+      "appts": [
+       "AP168"
+      ],
+      "release": [
+       "AP168"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A07 el 2027-02-10 08:00 fora de la disponibilitat del participant",
+      "appts": [
+       "AP169"
+      ],
+      "release": [
+       "AP169"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A08 el 2027-02-10 10:15 fora de la disponibilitat del participant",
+      "appts": [
+       "AP172"
+      ],
+      "release": [
+       "AP172"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A10 el 2027-02-10 10:40 fora de la disponibilitat del participant",
+      "appts": [
+       "AP173"
+      ],
+      "release": [
+       "AP173"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A04 el 2027-02-24 08:00 fora de la disponibilitat del participant",
+      "appts": [
+       "AP182"
+      ],
+      "release": [
+       "AP182"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A10 el 2027-02-24 09:30 fora de la disponibilitat del participant",
+      "appts": [
+       "AP183"
+      ],
+      "release": [
+       "AP183"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A09 el 2027-03-19 10:55 fora de la disponibilitat del participant",
+      "appts": [
+       "AP187"
+      ],
+      "release": [
+       "AP187"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A10 el 2027-03-19 13:00 fora de la disponibilitat del participant",
+      "appts": [
+       "AP188"
+      ],
+      "release": [
+       "AP188"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A08 el 2027-04-21 08:00 fora de la disponibilitat del participant",
+      "appts": [
+       "AP192"
+      ],
+      "release": [
+       "AP192"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A09 el 2027-04-21 08:25 fora de la disponibilitat del participant",
+      "appts": [
+       "AP193"
+      ],
+      "release": [
+       "AP193"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A10 el 2027-04-21 10:30 fora de la disponibilitat del participant",
+      "appts": [
+       "AP194"
+      ],
+      "release": [
+       "AP194"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A09 el 2027-05-12 10:00 fora de la disponibilitat del participant",
+      "appts": [
+       "AP199"
+      ],
+      "release": [
+       "AP199"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A10 el 2027-05-12 12:05 fora de la disponibilitat del participant",
+      "appts": [
+       "AP200"
+      ],
+      "release": [
+       "AP200"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A08 el 2027-06-09 08:00 fora de la disponibilitat del participant",
+      "appts": [
+       "AP204"
+      ],
+      "release": [
+       "AP204"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A09 el 2027-06-09 09:30 fora de la disponibilitat del participant",
+      "appts": [
+       "AP205"
+      ],
+      "release": [
+       "AP205"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A10 el 2027-06-09 11:35 fora de la disponibilitat del participant",
+      "appts": [
+       "AP206"
+      ],
+      "release": [
+       "AP206"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A09 el 2027-07-06 10:20 fora de la disponibilitat del participant",
+      "appts": [
+       "AP210"
+      ],
+      "release": [
+       "AP210"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A10 el 2027-07-06 12:25 fora de la disponibilitat del participant",
+      "appts": [
+       "AP211"
+      ],
+      "release": [
+       "AP211"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A07 el 2027-08-04 08:00 fora de la disponibilitat del participant",
+      "appts": [
+       "AP214"
+      ],
+      "release": [
+       "AP214"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A02 el 2027-08-04 10:15 fora de la disponibilitat del participant",
+      "appts": [
+       "AP216"
+      ],
+      "release": [
+       "AP216"
+      ]
+     },
+     {
+      "rule": "R09",
+      "pid": "P003",
+      "msg": "A10 el 2027-08-04 11:10 fora de la disponibilitat del participant",
+      "appts": [
+       "AP217"
+      ],
+      "release": [
+       "AP217"
+      ]
+     }
+    ]
+   }
+  ],
+  "capacity_alert": {
+   "scenario_id": "E05",
+   "participants_at_risk": [
+    {
+     "pid": "P003",
+     "visit": "S",
+     "act": "A06",
+     "window_from": "2027-02-02",
+     "window_to": "2027-02-21",
+     "cause": "participant no disponible aquest dia",
+     "text": "P003: no hi ha franja per a A06 a la visita S entre 2027-02-02 i 2027-02-21. Causa: participant no disponible aquest dia (14 dies), sense capacitat de PET (5 dies), recursos lliures fora de la disponibilitat del participant (1 dies)."
+    }
+   ],
+   "windows_at_risk": [
+    {
+     "pid": "P003",
+     "visit": "S",
+     "from": "2027-02-02",
+     "to": "2027-02-21"
+    }
+   ],
+   "no_automatic_changes": "R11: el sistema no amplia finestres ni omet proves obligatòries; cal decisió humana.",
+   "limiting": {
+    "type": "PARTICIPANT",
+    "id": "P003"
+   },
+   "capacity": {
+    "participants": {
+     "P003": [
+      {
+       "visit": "B",
+       "pid": "P003",
+       "need_min": 310,
+       "best_min": 240,
+       "days": 1,
+       "extra_min": 70,
+       "best_d0": "2027-02-23",
+       "window": "2027-02-21..2027-02-25",
+       "reason": "la visita B necessita 310 min d'activitat i, amb el millor D0 (2027-02-23), la disponibilitat només en dona 240 min en 1 dia(es)"
+      }
+     ]
+    },
+    "extra_minutes": 70
+   },
+   "also_limiting": {
+    "type": "RECURS",
+    "id": "PET"
+   },
+   "message": "Limitació de disponibilitat de P003: la visita B necessita 310 min d'activitat i, amb el millor D0 (2027-02-23), la disponibilitat només en dona 240 min en 1 dia(es). Falten 70 min (≈ 1 dia més de disponibilitat dins la finestra) o una finestra més àmplia. Cap recurs addicional ho resoldria. A més, PET no té franges lliures en els dies en què el participant és disponible."
+  },
+  "feasible": false
+ },
+ "E06": {
+  "scenario_id": "E06",
+  "type": "BLOCK_GROUP",
+  "target": "PET",
+  "trigger_at": "2027-02-01T08:00",
+  "description": "Bloquejar totes les franges PET del període inclusiu: detectar saturació obligatòria",
+  "notes": [
+   "Grup PET bloquejat del 2027-02-01 al 2027-03-31, 08:00-14:00"
+  ],
+  "affected": [
+   {
+    "id": "AP004",
+    "pid": "P001",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-03 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06: PET01 no és lliure el 2027-02-03 08:00-10:10"
+    ]
+   },
+   {
+    "id": "AP005",
+    "pid": "P001",
+    "visit": "S",
+    "act": "A07",
+    "start": "2027-02-05 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A07: PET01 no és lliure el 2027-02-05 08:00-10:10"
+    ]
+   },
+   {
+    "id": "AP057",
+    "pid": "P002",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-03 10:10",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06: PET01 no és lliure el 2027-02-03 10:10-12:20"
+    ]
+   },
+   {
+    "id": "AP168",
+    "pid": "P003",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-05 10:10",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06: PET01 no és lliure el 2027-02-05 10:10-12:20"
+    ]
+   },
+   {
+    "id": "AP169",
+    "pid": "P003",
+    "visit": "S",
+    "act": "A07",
+    "start": "2027-02-10 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A07: PET01 no és lliure el 2027-02-10 08:00-10:10"
+    ]
+   },
+   {
+    "id": "AP221",
+    "pid": "P004",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-12 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06: PET01 no és lliure el 2027-02-12 08:00-10:10"
+    ]
+   },
+   {
+    "id": "AP268",
+    "pid": "P005",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-19 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06: PET01 no és lliure el 2027-02-19 08:00-10:10"
+    ]
+   },
+   {
+    "id": "AP269",
+    "pid": "P005",
+    "visit": "S",
+    "act": "A07",
+    "start": "2027-02-26 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A07: PET01 no és lliure el 2027-02-26 08:00-10:10"
+    ]
+   },
+   {
+    "id": "AP321",
+    "pid": "P006",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-17 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06: PET01 no és lliure el 2027-02-17 08:00-10:10"
+    ]
+   },
+   {
+    "id": "AP368",
+    "pid": "P007",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-17 10:10",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06: PET01 no és lliure el 2027-02-17 10:10-12:20"
+    ]
+   },
+   {
+    "id": "AP419",
+    "pid": "P008",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-19 10:10",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06: PET01 no és lliure el 2027-02-19 10:10-12:20"
+    ]
+   },
+   {
+    "id": "AP420",
+    "pid": "P008",
+    "visit": "S",
+    "act": "A07",
+    "start": "2027-02-24 08:00",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A07: PET01 no és lliure el 2027-02-24 08:00-10:10"
+    ]
+   },
+   {
+    "id": "AP468",
+    "pid": "P009",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-24 10:10",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06: PET01 no és lliure el 2027-02-24 10:10-12:20"
+    ]
+   },
+   {
+    "id": "AP549",
+    "pid": "P010",
+    "visit": "S",
+    "act": "A06",
+    "start": "2027-02-26 10:10",
+    "status": "CONFIRMED",
+    "reasons": [
+     "A06: PET01 no és lliure el 2027-02-26 10:10-12:20"
+    ]
+   }
+  ],
+  "affected_participants": [
+   "P001",
+   "P002",
+   "P003",
+   "P004",
+   "P005",
+   "P006",
+   "P007",
+   "P008",
+   "P009",
+   "P010"
+  ],
+  "alternatives": [
+   {
+    "key": "min_changes",
+    "name": "Menys canvis",
+    "labels": [
+     "Menys canvis",
+     "Primera data possible",
+     "Menys dies i esperes"
+    ],
+    "feasible": false,
+    "changes": [],
+    "metrics": {
+     "appointments_changed": 0,
+     "confirmed_affected": 0,
+     "other_participants_changed": 0,
+     "max_delay_days": 0.0,
+     "visit_close_shift_days": {},
+     "days_after": 183,
+     "days_before": 183,
+     "wait_min_after": 4940,
+     "wait_min_before": 4940,
+     "d0_shift_days": {
+      "P001": 0,
+      "P002": 0,
+      "P003": 0,
+      "P004": 0,
+      "P005": 0,
+      "P006": 0,
+      "P007": 0,
+      "P008": 0,
+      "P009": 0,
+      "P010": 0
+     },
+     "resources_involved": [],
+     "participants_unresolved": [
+      "P001",
+      "P002",
+      "P003",
+      "P004",
+      "P005",
+      "P006",
+      "P007",
+      "P008",
+      "P009",
+      "P010"
+     ],
+     "last_date": "2027-08-26"
+    },
+    "failures": {
+     "P001": "P001: no hi ha franja per a A06 a la visita S entre 2027-02-01 i 2027-02-14. Causa: sense capacitat de PET (10 dies), participant no disponible aquest dia (4 dies).",
+     "P002": "P002: no hi ha franja per a A06 a la visita S entre 2027-02-01 i 2027-02-16. Causa: sense capacitat de PET (9 dies), participant no disponible aquest dia (7 dies).",
+     "P003": "P003: no hi ha franja per a A06 a la visita S entre 2027-02-02 i 2027-02-21. Causa: sense capacitat de PET (12 dies), participant no disponible aquest dia (8 dies).",
+     "P004": "P004: no hi ha franja per a A06 a la visita S entre 2027-02-01 i 2027-02-23. Causa: sense capacitat de PET (14 dies), participant no disponible aquest dia (9 dies).",
+     "P005": "P005: no hi ha franja per a A06 a la visita S entre 2027-02-01 i 2027-02-28. Causa: sense capacitat de PET (16 dies), participant no disponible aquest dia (12 dies).",
+     "P006": "P006: no hi ha franja per a A06 a la visita S entre 2027-02-03 i 2027-03-02. Causa: sense capacitat de PET (20 dies), participant no disponible aquest dia (8 dies).",
+     "P007": "P007: no hi ha franja per a A06 a la visita S entre 2027-02-08 i 2027-03-07. Causa: sense capacitat de PET (16 dies), participant no disponible aquest dia (12 dies).",
+     "P008": "P008: no hi ha franja per a A06 a la visita S entre 2027-02-10 i 2027-03-09. Causa: sense capacitat de PET (16 dies), participant no disponible aquest dia (12 dies).",
+     "P009": "P009: no hi ha franja per a A06 a la visita S entre 2027-02-15 i 2027-03-14. Causa: sense capacitat de PET (16 dies), participant no disponible aquest dia (12 dies).",
+     "P010": "P010: no hi ha franja per a A06 a la visita S entre 2027-02-18 i 2027-03-16. Causa: sense capacitat de PET (16 dies), participant no disponible aquest dia (11 dies)."
+    },
+    "unresolved": [
+     {
+      "rule": "R07",
+      "pid": "P001",
+      "msg": "A06: PET01 no és lliure el 2027-02-03 08:00-10:10",
+      "appts": [
+       "AP004"
+      ],
+      "release": [
+       "AP004"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P001",
+      "msg": "A07: PET01 no és lliure el 2027-02-05 08:00-10:10",
+      "appts": [
+       "AP005"
+      ],
+      "release": [
+       "AP005"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P002",
+      "msg": "A06: PET01 no és lliure el 2027-02-03 10:10-12:20",
+      "appts": [
+       "AP057"
+      ],
+      "release": [
+       "AP057"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P003",
+      "msg": "A06: PET01 no és lliure el 2027-02-05 10:10-12:20",
+      "appts": [
+       "AP168"
+      ],
+      "release": [
+       "AP168"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P003",
+      "msg": "A07: PET01 no és lliure el 2027-02-10 08:00-10:10",
+      "appts": [
+       "AP169"
+      ],
+      "release": [
+       "AP169"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P004",
+      "msg": "A06: PET01 no és lliure el 2027-02-12 08:00-10:10",
+      "appts": [
+       "AP221"
+      ],
+      "release": [
+       "AP221"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P005",
+      "msg": "A06: PET01 no és lliure el 2027-02-19 08:00-10:10",
+      "appts": [
+       "AP268"
+      ],
+      "release": [
+       "AP268"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P005",
+      "msg": "A07: PET01 no és lliure el 2027-02-26 08:00-10:10",
+      "appts": [
+       "AP269"
+      ],
+      "release": [
+       "AP269"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P006",
+      "msg": "A06: PET01 no és lliure el 2027-02-17 08:00-10:10",
+      "appts": [
+       "AP321"
+      ],
+      "release": [
+       "AP321"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P007",
+      "msg": "A06: PET01 no és lliure el 2027-02-17 10:10-12:20",
+      "appts": [
+       "AP368"
+      ],
+      "release": [
+       "AP368"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P008",
+      "msg": "A06: PET01 no és lliure el 2027-02-19 10:10-12:20",
+      "appts": [
+       "AP419"
+      ],
+      "release": [
+       "AP419"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P008",
+      "msg": "A07: PET01 no és lliure el 2027-02-24 08:00-10:10",
+      "appts": [
+       "AP420"
+      ],
+      "release": [
+       "AP420"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P009",
+      "msg": "A06: PET01 no és lliure el 2027-02-24 10:10-12:20",
+      "appts": [
+       "AP468"
+      ],
+      "release": [
+       "AP468"
+      ]
+     },
+     {
+      "rule": "R07",
+      "pid": "P010",
+      "msg": "A06: PET01 no és lliure el 2027-02-26 10:10-12:20",
+      "appts": [
+       "AP549"
+      ],
+      "release": [
+       "AP549"
+      ]
+     }
+    ]
+   }
+  ],
+  "capacity_alert": {
+   "scenario_id": "E06",
+   "participants_at_risk": [
+    {
+     "pid": "P001",
+     "visit": "S",
+     "act": "A06",
+     "window_from": "2027-02-01",
+     "window_to": "2027-02-14",
+     "cause": "sense capacitat de PET",
+     "text": "P001: no hi ha franja per a A06 a la visita S entre 2027-02-01 i 2027-02-14. Causa: sense capacitat de PET (10 dies), participant no disponible aquest dia (4 dies)."
+    },
+    {
+     "pid": "P002",
+     "visit": "S",
+     "act": "A06",
+     "window_from": "2027-02-01",
+     "window_to": "2027-02-16",
+     "cause": "sense capacitat de PET",
+     "text": "P002: no hi ha franja per a A06 a la visita S entre 2027-02-01 i 2027-02-16. Causa: sense capacitat de PET (9 dies), participant no disponible aquest dia (7 dies)."
+    },
+    {
+     "pid": "P003",
+     "visit": "S",
+     "act": "A06",
+     "window_from": "2027-02-02",
+     "window_to": "2027-02-21",
+     "cause": "sense capacitat de PET",
+     "text": "P003: no hi ha franja per a A06 a la visita S entre 2027-02-02 i 2027-02-21. Causa: sense capacitat de PET (12 dies), participant no disponible aquest dia (8 dies)."
+    },
+    {
+     "pid": "P004",
+     "visit": "S",
+     "act": "A06",
+     "window_from": "2027-02-01",
+     "window_to": "2027-02-23",
+     "cause": "sense capacitat de PET",
+     "text": "P004: no hi ha franja per a A06 a la visita S entre 2027-02-01 i 2027-02-23. Causa: sense capacitat de PET (14 dies), participant no disponible aquest dia (9 dies)."
+    },
+    {
+     "pid": "P005",
+     "visit": "S",
+     "act": "A06",
+     "window_from": "2027-02-01",
+     "window_to": "2027-02-28",
+     "cause": "sense capacitat de PET",
+     "text": "P005: no hi ha franja per a A06 a la visita S entre 2027-02-01 i 2027-02-28. Causa: sense capacitat de PET (16 dies), participant no disponible aquest dia (12 dies)."
+    },
+    {
+     "pid": "P006",
+     "visit": "S",
+     "act": "A06",
+     "window_from": "2027-02-03",
+     "window_to": "2027-03-02",
+     "cause": "sense capacitat de PET",
+     "text": "P006: no hi ha franja per a A06 a la visita S entre 2027-02-03 i 2027-03-02. Causa: sense capacitat de PET (20 dies), participant no disponible aquest dia (8 dies)."
+    },
+    {
+     "pid": "P007",
+     "visit": "S",
+     "act": "A06",
+     "window_from": "2027-02-08",
+     "window_to": "2027-03-07",
+     "cause": "sense capacitat de PET",
+     "text": "P007: no hi ha franja per a A06 a la visita S entre 2027-02-08 i 2027-03-07. Causa: sense capacitat de PET (16 dies), participant no disponible aquest dia (12 dies)."
+    },
+    {
+     "pid": "P008",
+     "visit": "S",
+     "act": "A06",
+     "window_from": "2027-02-10",
+     "window_to": "2027-03-09",
+     "cause": "sense capacitat de PET",
+     "text": "P008: no hi ha franja per a A06 a la visita S entre 2027-02-10 i 2027-03-09. Causa: sense capacitat de PET (16 dies), participant no disponible aquest dia (12 dies)."
+    },
+    {
+     "pid": "P009",
+     "visit": "S",
+     "act": "A06",
+     "window_from": "2027-02-15",
+     "window_to": "2027-03-14",
+     "cause": "sense capacitat de PET",
+     "text": "P009: no hi ha franja per a A06 a la visita S entre 2027-02-15 i 2027-03-14. Causa: sense capacitat de PET (16 dies), participant no disponible aquest dia (12 dies)."
+    },
+    {
+     "pid": "P010",
+     "visit": "S",
+     "act": "A06",
+     "window_from": "2027-02-18",
+     "window_to": "2027-03-16",
+     "cause": "sense capacitat de PET",
+     "text": "P010: no hi ha franja per a A06 a la visita S entre 2027-02-18 i 2027-03-16. Causa: sense capacitat de PET (16 dies), participant no disponible aquest dia (11 dies)."
+    }
+   ],
+   "windows_at_risk": [
+    {
+     "pid": "P001",
+     "visit": "S",
+     "from": "2027-02-01",
+     "to": "2027-02-14"
+    },
+    {
+     "pid": "P002",
+     "visit": "S",
+     "from": "2027-02-01",
+     "to": "2027-02-16"
+    },
+    {
+     "pid": "P003",
+     "visit": "S",
+     "from": "2027-02-02",
+     "to": "2027-02-21"
+    },
+    {
+     "pid": "P004",
+     "visit": "S",
+     "from": "2027-02-01",
+     "to": "2027-02-23"
+    },
+    {
+     "pid": "P005",
+     "visit": "S",
+     "from": "2027-02-01",
+     "to": "2027-02-28"
+    },
+    {
+     "pid": "P006",
+     "visit": "S",
+     "from": "2027-02-03",
+     "to": "2027-03-02"
+    },
+    {
+     "pid": "P007",
+     "visit": "S",
+     "from": "2027-02-08",
+     "to": "2027-03-07"
+    },
+    {
+     "pid": "P008",
+     "visit": "S",
+     "from": "2027-02-10",
+     "to": "2027-03-09"
+    },
+    {
+     "pid": "P009",
+     "visit": "S",
+     "from": "2027-02-15",
+     "to": "2027-03-14"
+    },
+    {
+     "pid": "P010",
+     "visit": "S",
+     "from": "2027-02-18",
+     "to": "2027-03-16"
+    }
+   ],
+   "no_automatic_changes": "R11: el sistema no amplia finestres ni omet proves obligatòries; cal decisió humana.",
+   "limiting": {
+    "type": "RECURS",
+    "id": "PET",
+    "resources": [
+     "PET01"
+    ]
+   },
+   "capacity": {
+    "group": "PET",
+    "sessions_to_place": 14,
+    "minutes_needed": 1820,
+    "minutes_available_in_windows": 0,
+    "extra_minutes": 1820,
+    "extra_sessions_estimated": 14,
+    "session_length_min": 130,
+    "period": "2027-02-01..2027-03-16"
+   },
+   "message": "Recurs limitant: PET. 10 participant(s) amb finestres en risc. Cal col·locar 14 sessions (1820 min) i només hi ha 0 min disponibles entre 2027-02-01..2027-03-16. Capacitat addicional estimada: 14 franges de 130 min de PET (≈ 30.3 h)."
+  },
+  "feasible": false
+ }
+}
