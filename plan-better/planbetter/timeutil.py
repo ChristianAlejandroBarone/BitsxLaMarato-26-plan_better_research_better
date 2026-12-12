@@ -37,6 +37,8 @@ def fmt_hm(a: int) -> str:
 
 
 def fmt_date(a: int) -> str:
+    if a is None or a < DAY:
+        return "Sense data vàlida"
     return o2d(a // DAY).isoformat()
 
 

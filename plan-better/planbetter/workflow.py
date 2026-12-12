@@ -644,13 +644,32 @@ class PlanBetterService:
         return res
 
     def evaluate_noshow(self, appt_id: str) -> IncidentResult:
-        """Simula una incomparecencia (No-Show) y libera también las citas posteriores dependientes."""
+        """Simula una incomparecencia (No-Show) en una cita pasada y recalcula desde w.now."""
         w_noshow = self.world.copy()
         ap_target = w_noshow.appts[appt_id]
-        ap_target.status = "PROPOSED"
 
-        for other_ap in w_noshow.active(ap_target.pid):
-            if other_ap.id != appt_id and other_ap.start >= ap_target.start and other_ap.status == "CONFIRMED":
+        # 1. Reactivar la cita pasada como PROPOSED y moverla al presente simulado
+        # para que el planificador no calcule ventanas con ordinal <= 0 en el pasado.
+        dur = ap_target.end - ap_target.start
+        ap_target.status = "PROPOSED"
+        ap_target.start = w_noshow.now
+        ap_target.end = w_noshow.now + dur
+
+        # 2. Actualizar fechas base del participante si eran anteriores a w_noshow.now
+        p_obj = w_noshow.participants[ap_target.pid]
+        today_str = fmt_date(w_noshow.now)
+        for k in ("screening_date", "start_date", "enrollment_date", "data_inici", "anchor_date"):
+            if k in p_obj.attrs and isinstance(p_obj.attrs[k], str) and p_obj.attrs[k] < today_str:
+                p_obj.attrs[k] = today_str
+
+        # 3. Liberar también citas posteriores CONFIRMED del participante para que puedan desplazarse
+        for other_ap in list(w_noshow.appts.values()):
+            if (
+                    other_ap.pid == ap_target.pid
+                    and other_ap.id != appt_id
+                    and other_ap.status == "CONFIRMED"
+                    and other_ap.start >= w_noshow.now
+            ):
                 other_ap.status = "PROPOSED"
 
         act_name = self.world.protocols[ap_target.study].activities[ap_target.act].name
@@ -659,7 +678,7 @@ class PlanBetterService:
             "type": "CANCEL_APPOINTMENT",
             "target_id": ap_target.pid,
             "reference": appt_id,
-            "trigger_at": f"{fmt_date(self.world.now)}T{fmt_hm(self.world.now)}",
+            "trigger_at": f"{today_str}T{fmt_hm(w_noshow.now)}",
             "accio": (
                 f"Incomparecencia (No-Show) de {ap_target.pid} en {appt_id} ({act_name}). "
                 "Recálculo de prueba y citas dependientes."
@@ -669,7 +688,7 @@ class PlanBetterService:
             "Coordinación",
             "Coord. Principal",
             "No-Show Reportado",
-            f"{ap_target.pid} no asistió a {appt_id} ({fmt_date(ap_target.start)}). Calculando alternativas.",
+            f"{ap_target.pid} no asistió a {appt_id}. Calculando alternativas.",
         )
         return run_scenario(w_noshow, sc_noshow)
 
