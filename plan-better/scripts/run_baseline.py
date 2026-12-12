@@ -24,7 +24,19 @@ for pid, r in res.items():
         print(f"  {pid}: OK  D0={fmt_date(r.d0 * 1440)}  cites={n}  dies={days}  final={fmt_date(last)}")
     else:
         print("  ", r.failure.text())
-v = validate_all(w, complete=False)
+v = validate_all(w, complete=True)
 print("Violacions:", len(v))
 for x in v[:20]:
     print("  ", x.rule, x.msg)
+
+# Exporta el pla (es pot obrir amb Excel)
+import csv
+from planbetter.timeutil import fmt_hm
+os.makedirs(os.path.join(ROOT, "output"), exist_ok=True)
+path = os.path.join(ROOT, "output", f"pla_base_{strategy}.csv")
+with open(path, "w", newline="", encoding="utf-8-sig") as f:
+    wr = csv.writer(f)
+    wr.writerow(["appointment_id", "participant_id", "visit_id", "activity_id", "data", "inici", "fi", "resource_ids", "status"])
+    for a in sorted(w.appts.values(), key=lambda x: (x.pid, x.start)):
+        wr.writerow([a.id, a.pid, a.visit, a.act, fmt_date(a.start), fmt_hm(a.start), fmt_hm(a.end), ";".join(a.res), a.status])
+print("Pla exportat a", path)

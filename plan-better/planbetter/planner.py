@@ -175,61 +175,106 @@ def try_plan(world: World, pid: str, d0: int, strategy: str, fixed: Dict[Tuple[s
         w_lo = (d0 + visit.dmin) * DAY
         w_hi = (d0 + visit.dmax + 1) * DAY
         base_lb = max(w_lo, world.plan_start, close_end, not_before)
-        used_days: Set[int] = {placed[(vid, a)].day for a in acts if (vid, a) in placed}
-        for a in acts:
-            key = (vid, a)
-            if key in placed:
-                continue
-            act = proto.activities[a]
-            lb = base_lb
-            for kind, x in preds[a]:
-                xa = placed.get((vid, x))
-                if xa is None:
+        variants = _order_variants(acts, preds, rules)
+        last_fail: Optional[Failure] = None
+        visit_ok = False
+        for order in variants:
+            vnew: List[Appointment] = []
+            vplaced: Dict[Tuple[str, str], Appointment] = {}
+            used_days: Set[int] = {placed[(vid, a)].day for a in acts if (vid, a) in placed}
+            failed = False
+            for a in order:
+                key = (vid, a)
+                if key in placed or key in vplaced:
                     continue
-                if kind == "rep":
-                    extra = world.report_extra.get((pid, vid, x), 0)
-                    lb = max(lb, proto.report_time(x, xa.day, extra))
-                else:
-                    lb = max(lb, xa.end)
-            ub = w_hi
-            # activitats fixades que depenen d'aquesta
-            for fa, fapp in ((k[1], v) for k, v in placed.items() if k[0] == vid and k[1] != a and (k[0], k[1]) in fixed):
-                for kind, x in preds.get(fa, []):
-                    if x != a:
+                cur = {**placed, **vplaced}
+                act = proto.activities[a]
+                lb = base_lb
+                for kind, x in preds[a]:
+                    xa = cur.get((vid, x))
+                    if xa is None:
                         continue
                     if kind == "rep":
-                        extra = world.report_extra.get((pid, vid, a), 0)
-                        rep = proto.activities[a].report
-                        last_day = (fapp.start - rep[1]) // DAY - rep[0] - extra
-                        ub = min(ub, (last_day + 1) * DAY)
+                        extra = world.report_extra.get((pid, vid, x), 0)
+                        lb = max(lb, proto.report_time(x, xa.day, extra))
                     else:
-                        ub = min(ub, fapp.start)
-            only = None
-            if a in rules["fixed_day"]:
-                only = {d0}
-            excl: Set[int] = set()
-            for x, y in rules["different_days"]:
-                other = y if a == x else x if a == y else None
-                if other and (vid, other) in placed:
-                    excl.add(placed[(vid, other)].day)
-            reasons: Counter = Counter()
-            slot = _pick(find_slots(world, pid, act, lb, ub, only_days=only, exclude_days=excl, reasons=reasons),
-                         strategy, used_days)
-            if slot is None:
-                if lb >= ub:
-                    reasons["les precedències ja superen la finestra"] += 1
-                rollback()
-                return PlanResult(False, failure=Failure(pid, vid, a, (max(lb, w_lo), ub), d0, reasons))
-            s, res = slot
-            ap = Appointment(world.new_id(), pid, p.study, vid, a, s, s + act.dur, res, status)
-            world.book(ap)
-            new.append(ap)
-            placed[key] = ap
-            used_days.add(ap.day)
+                        lb = max(lb, xa.end)
+                ub = w_hi
+                # activitats ja fixades que depenen d'aquesta
+                for fa in acts:
+                    if (vid, fa) not in fixed:
+                        continue
+                    fapp = fixed[(vid, fa)]
+                    for kind, x in preds.get(fa, []):
+                        if x != a:
+                            continue
+                        if kind == "rep":
+                            extra = world.report_extra.get((pid, vid, a), 0)
+                            rep = proto.activities[a].report
+                            last_day = (fapp.start - rep[1]) // DAY - rep[0] - extra
+                            ub = min(ub, (last_day + 1) * DAY)
+                        else:
+                            ub = min(ub, fapp.start)
+                only = {d0} if a in rules["fixed_day"] else None
+                excl: Set[int] = set()
+                for x, y in rules["different_days"]:
+                    other = y if a == x else x if a == y else None
+                    if other and (vid, other) in cur:
+                        excl.add(cur[(vid, other)].day)
+                reasons: Counter = Counter()
+                slot = _pick(find_slots(world, pid, act, lb, ub, only_days=only, exclude_days=excl, reasons=reasons),
+                             strategy, used_days)
+                if slot is None:
+                    if lb >= ub:
+                        reasons["les precedències ja superen la finestra"] += 1
+                    last_fail = Failure(pid, vid, a, (max(lb, w_lo), ub), d0, reasons)
+                    failed = True
+                    break
+                s, res = slot
+                ap = Appointment(world.new_id(), pid, p.study, vid, a, s, s + act.dur, res, status)
+                world.book(ap)
+                vnew.append(ap)
+                vplaced[key] = ap
+                used_days.add(ap.day)
+            if not failed:
+                new.extend(vnew)
+                placed.update(vplaced)
+                visit_ok = True
+                break
+            for ap in vnew:            # desfer aquesta variant i provar l'ordre següent
+                world.remove(ap.id)
+        if not visit_ok:
+            rollback()
+            return PlanResult(False, failure=last_fail)
         closing = rules.get("last")
         ends = [placed[(vid, a)].end for a in acts if (vid, a) in placed]
         close_end = placed[(vid, closing)].end if closing and (vid, closing) in placed else (max(ends) if ends else close_end)
     return PlanResult(True, new, d0)
+
+
+def _order_variants(acts: List[str], preds: Dict[str, List[Tuple[str, str]]], rules: dict) -> List[List[str]]:
+    """Ordres de col·locació a provar dins d'una visita.
+
+    1) L'ordre topològic habitual. 2) Les activitats lliures (sense cap successora, llevat del tancament)
+    es deixen per al final: així no consumeixen minuts del dia abans d'activitats amb dia fix (A09 a D0).
+    """
+    base = list(acts)
+    last = rules.get("last")
+    fixed_day = set(rules.get("fixed_day", {}))
+    # una activitat és "lliure" si només la segueix l'activitat de tancament
+    succs = {a: [b for b, lst in preds.items() for _, x in lst if x == a] for a in base}
+    free = [a for a in base if a != last and a not in fixed_day and all(b == last for b in succs[a])]
+    variants = [base]
+    if free:
+        deferred = [a for a in base if a not in free]
+        if last in deferred:
+            i = deferred.index(last)
+            deferred = deferred[:i] + free + deferred[i:]
+        else:
+            deferred = deferred + free
+        if deferred != base:
+            variants.append(deferred)
+    return variants
 
 
 def d0_candidates(world: World, pid: str, order: str) -> List[int]:

@@ -188,7 +188,8 @@ class World:
 
 # ---------------------------------------------------------------------------
 def load_protocol(folder: str) -> Protocol:
-    cfg = yaml.safe_load(open(os.path.join(folder, "protocol.yaml"), encoding="utf-8"))
+    with open(os.path.join(folder, "protocol.yaml"), encoding="utf-8") as fh:
+        cfg = yaml.safe_load(fh)
     visits = [Visit(r["visit_id"], r["nom"], int(r["dia_min"]), int(r["dia_max"]))
               for r in read_csv(os.path.join(folder, "visites.csv"))]
     acts: Dict[str, Activity] = {}
@@ -213,7 +214,8 @@ def load_protocol(folder: str) -> Protocol:
 def load_world(root: str) -> World:
     w = World()
     data = os.path.join(root, "data")
-    w.cfg = yaml.safe_load(open(os.path.join(data, "config.yaml"), encoding="utf-8"))
+    with open(os.path.join(data, "config.yaml"), encoding="utf-8") as fh:
+        w.cfg = yaml.safe_load(fh)
     w.plan_start = abs_dt(date.fromisoformat(str(w.cfg["plan_start"])), "00:00")
     w.now = iso_to_abs(str(w.cfg.get("simulated_now", f"{w.cfg['plan_start']}T00:00")))
     w.buffer = int(w.cfg.get("resource_buffer_min", 10))
