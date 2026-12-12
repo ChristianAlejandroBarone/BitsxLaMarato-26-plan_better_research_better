@@ -77,6 +77,17 @@ def init_db(root: str) -> None:
                 pid TEXT PRIMARY KEY,
                 message TEXT NOT NULL
             );
+            
+            CREATE TABLE IF NOT EXISTS participant_attrs (
+                pid TEXT PRIMARY KEY,
+                accepta_tau TEXT NOT NULL,
+                elegible_tau TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS clinical_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                row_json TEXT NOT NULL
+            );
+            
             """
         )
 
@@ -187,6 +198,17 @@ def save_state(
             "INSERT INTO patient_notices (pid, message) VALUES (?, ?)",
             list(patient_notices.items()),
         )
+
+        # 7. Participantes y guardados clínicos
+        cur.execute("DELETE FROM participant_attrs")
+        for pid, p_obj in w.participants.items():
+            cur.execute(
+                "INSERT INTO participant_attrs (pid, accepta_tau, elegible_tau) VALUES (?, ?, ?)",
+                (pid, p_obj.attrs.get("accepta_tau", "NO"), p_obj.attrs.get("elegible_tau", "NO")),
+            )
+        cur.execute("DELETE FROM clinical_records")
+        for row in w.clinical:
+            cur.execute("INSERT INTO clinical_records (row_json) VALUES (?)", (json.dumps(row, ensure_ascii=False),))
 
         conn.commit()
 
@@ -304,5 +326,14 @@ def load_or_init_state(root: str) -> Tuple[World, List[dict], List[dict], Dict[s
         patient_notices: Dict[str, str] = {
             row[0]: row[1] for row in cur.execute("SELECT pid, message FROM patient_notices")
         }
+
+        # Restaurar cambios clínicos
+        for pid, acc, elg in cur.execute("SELECT pid, accepta_tau, elegible_tau FROM participant_attrs"):
+            if pid in w.participants:
+                w.participants[pid].attrs["accepta_tau"] = acc
+                w.participants[pid].attrs["elegible_tau"] = elg
+        clin_rows = [json.loads(r[0]) for r in cur.execute("SELECT row_json FROM clinical_records ORDER BY id ASC")]
+        if clin_rows:
+            w.clinical = clin_rows
 
     return w, requests, audit_log, patient_notices
