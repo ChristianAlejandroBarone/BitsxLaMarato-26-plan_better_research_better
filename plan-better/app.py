@@ -30,8 +30,13 @@ st.sidebar.title("🏥 Plan Better")
 st.sidebar.caption("Unitat de Memòria · Sant Pau")
 
 pending_count = svc.get_pending_requests_count()
+forecast_data = svc.get_capacity_forecast(horizon_days=21, saturation_threshold=0.85)
+risk_count = len(forecast_data["resource_risks"]) + len(forecast_data["window_risks"])
+
 if pending_count > 0:
     st.sidebar.warning(f"🔔 {pending_count} solicitud(es)/colisión(es) pendientes en Coordinación")
+if risk_count > 0:
+    st.sidebar.error(f"📈 {risk_count} alerta(s) proactivas de capacidad/ventana")
 
 role = st.sidebar.selectbox(
     "Rol activo (Demo RBAC):",
@@ -137,13 +142,14 @@ if role == "Coordinación":
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Citas Activas", len(df_all))
     c2.metric("Solicitudes / Colisiones", pending_count)
-    c3.metric("Violaciones Protocolo", len(violations))
-    c4.metric("Escenarios Precargados", len(w.incidents))
+    c3.metric("Alertas Proactivas (21d)", risk_count)
+    c4.metric("Violaciones Protocolo", len(violations))
 
-    tab_cal, tab_req, tab_sim, tab_log = st.tabs([
+    tab_cal, tab_req, tab_forecast, tab_sim, tab_log = st.tabs([
         "📅 Calendario Global (Gantt)",
-        f"📥 Bandeja Solicitudes y Colisiones ({pending_count})",
-        "🧪 Escenarios e Incidencias (E01-E06 / Nueva)",
+        f"📥 Bandeja Solicitudes ({pending_count})",
+        f"📈 Saturación y Ventanas ({risk_count})",
+        "🧪 Escenarios e Incidencias",
         "📜 Historial de Auditoría"
     ])
 
@@ -216,6 +222,32 @@ if role == "Coordinación":
         if "active_incident_res" in st.session_state:
             st.divider()
             render_incident_result(st.session_state.active_incident_res, st.session_state.get("active_req_id"))
+
+    with tab_forecast:
+        st.subheader("📊 Previsión Proactiva de Saturación y Ventanas (Próximos 21 días)")
+        col_f_res, col_f_win = st.columns(2)
+
+        with col_f_res:
+            st.markdown("#### 🏥 Recursos al Límite de Capacidad (≥ 85%)")
+            if forecast_data["resource_risks"]:
+                for rr in forecast_data["resource_risks"]:
+                    with st.container(border=True):
+                        st.warning(f"**{rr['recurso']}** ({rr['servicio']}) — Ocupación media: **{rr['ocupacion_pct']}%** (Pico: {rr['ocupacion_pico_pct']}% el {rr['dia_pico']})")
+                        st.caption(f"💡 **Recomendación:** {rr['recomendacion']}")
+                st.dataframe(pd.DataFrame(forecast_data["resource_risks"]), use_container_width=True)
+            else:
+                st.success("Ningún recurso supera el 85% de ocupación en los próximos 21 días.")
+
+        with col_f_win:
+            st.markdown("#### ⏳ Participantes en Riesgo de Ventana (< 3 días de `dmax`)")
+            if forecast_data["window_risks"]:
+                for wr in forecast_data["window_risks"]:
+                    with st.container(border=True):
+                        st.error(f"**{wr['pid']}** ({wr['visita']} - {wr['actividad']}) — Margen: **{wr['margen_dias']} día(s)**")
+                        st.caption(wr["alerta"])
+                st.dataframe(pd.DataFrame(forecast_data["window_risks"]), use_container_width=True)
+            else:
+                st.success("Todos los participantes tienen margen holgado respecto a sus ventanas legales.")
 
     with tab_sim:
         col_sc1, col_sc2 = st.columns(2)
