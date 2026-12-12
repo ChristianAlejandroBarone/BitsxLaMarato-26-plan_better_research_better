@@ -14,6 +14,9 @@ from planbetter.timeutil import fmt_date, fmt_hm
 
 st.set_page_config(page_title="Plan Better - Unitat de Memòria", layout="wide")
 
+DAYS_ES = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo"}
+DAYS_CA_REV = {1: "dilluns", 2: "dimarts", 3: "dimecres", 4: "dijous", 5: "divendres", 6: "dissabte", 7: "diumenge"}
+
 # ==============================================================================
 # 1. INSTANCIA DEL SERVICIO DE NEGOCIO DESACOPLADO
 # ==============================================================================
@@ -24,14 +27,14 @@ svc: PlanBetterService = st.session_state.svc
 w = svc.world
 
 # ==============================================================================
-# 2. SELECTOR DE ROL Y VISIBILIDAD (RBAC)
+# 2. SELECTOR DE ROL, RELOJ SIMULADO Y VISIBILIDAD (RBAC)
 # ==============================================================================
 st.sidebar.title("🏥 Plan Better")
 st.sidebar.caption("Unitat de Memòria · Sant Pau")
 
 pending_count = svc.get_pending_requests_count()
 if pending_count > 0:
-    st.sidebar.warning(f"🔔 {pending_count} solicitud(es)/colisión(es) pendientes en Coordinación")
+    st.sidebar.warning(f"🔔 {pending_count} solicitud(es)/incidencia(s) pendientes en Coordinación")
 
 role = st.sidebar.selectbox(
     "Rol activo (Demo RBAC):",
@@ -53,13 +56,13 @@ elif role == "Participante":
 
 st.sidebar.divider()
 if role == "Coordinación":
-    st.sidebar.info("Acceso global: todas las agendas, simulación de escenarios, bandeja de solicitudes y auditoría.")
+    st.sidebar.info("Acceso global: agendas, bandeja de solicitudes, control de asistencia (No-Shows) y simulación.")
 elif role == "Responsable de Sección":
     st.sidebar.info(f"Visibilidad limitada a **{selected_service}**. Bloqueos notifican colisiones a Coordinación.")
 elif role == "Profesional":
-    st.sidebar.info("Visibilidad de tus citas asignadas y acceso clínico completo a tus pacientes.")
+    st.sidebar.info("Visibilidad de tus citas, avisos de cambios y curso clínico estructurado.")
 elif role == "Participante":
-    st.sidebar.info("Agenda personal, solicitud de cambio de fecha y preguntas frecuentes autorizadas.")
+    st.sidebar.info("Agenda personal, confirmación ≤48h, disponibilidad semanal y preferencias de visita.")
 
 st.sidebar.divider()
 st.sidebar.caption("💾 Persistencia SQLite activa")
@@ -100,18 +103,19 @@ def render_incident_result(res, source_request_id: str = None):
                 else:
                     st.error(f"**[NO VIABLE] {title}**")
 
-                st.write(f"**Citas movidas:** {m['appointments_changed']} (Confirmadas: {m['confirmed_affected']})")
+                st.write(f"**Citas movidas:** {m['appointments_changed']} (Confirmadas afectadas: {m['confirmed_affected']})")
                 st.write(f"**Otros pacientes afectados:** {m['other_participants_changed']}")
                 st.write(f"**Días presenciales:** {m['days_before']} → {m['days_after']}")
                 st.write(f"**Espera total:** {m['wait_min_before']} → {m['wait_min_after']} min")
                 st.write(f"**Retraso máx.:** {m['max_delay_days']} días")
 
                 if alt.changes:
-                    st.markdown("**Detalle de cambios:**")
+                    st.markdown("**Detalle de cambios (incluye citas dependientes):**")
                     for c in alt.changes:
                         old_s = f"{c['old']['start']}" if c["old"] else "-"
                         new_s = f"{c['new']['start']} ({','.join(c['new']['res'])})" if c["new"] else "SIN SOLUCIÓN"
-                        st.caption(f"• {c['pid']} {c['visit']}/{c['act']}: {old_s} → {new_s}")
+                        conf_tag = " [Era CONFIRMED]" if c.get("was_confirmed") else ""
+                        st.caption(f"• {c['pid']} {c['visit']}/{c['act']}: {old_s} → {new_s}{conf_tag}")
 
                 for pid_f, fail in alt.failures.items():
                     st.caption(f"❌ {fail.text()}")
@@ -120,6 +124,7 @@ def render_incident_result(res, source_request_id: str = None):
                     if st.button("✅ Confirmar y Aplicar", key=f"apply_{res.scenario['scenario_id']}_{alt.key}_{idx}"):
                         svc.apply_reprogramming(res, alt.key, source_request_id=source_request_id)
                         st.session_state.pop("active_incident_res", None)
+                        st.session_state.pop("noshow_incident_res", None)
                         st.session_state.pop("active_req_id", None)
                         st.success("Cambios aplicados al calendario real y notificaciones enviadas.")
                         st.rerun()
@@ -136,18 +141,19 @@ if role == "Coordinación":
 
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Citas Activas", len(df_all))
-    c2.metric("Solicitudes / Colisiones", pending_count)
-    c3.metric("Violaciones Protocolo", len(violations))
-    c4.metric("Escenarios Precargados", len(w.incidents))
+    c2.metric("Completadas (Pasadas)", completed_count)
+    c3.metric("Solicitudes / Colisiones", pending_count)
+    c4.metric("Violaciones Protocolo", len(violations))
 
-    tab_cal, tab_req, tab_sim, tab_log = st.tabs([
+    tab_cal, tab_req, tab_noshow, tab_sim, tab_log = st.tabs([
         "📅 Calendario Global (Gantt)",
-        f"📥 Bandeja Solicitudes y Colisiones ({pending_count})",
-        "🧪 Escenarios e Incidencias (E01-E06 / Nueva)",
+        f"📥 Bandeja Solicitudes ({pending_count})",
+        f"✅ Control Asistencia / No-Shows ({completed_count})",
+        "🧪 Escenarios e Incidencias (E01-E06)",
         "📜 Historial de Auditoría"
     ])
 
-    # --- TAB 1: GANTT CON CALENDARIO Y FILTRO DE PROFESIONAL ---
+    # --- TAB 1: GANTT ---
     with tab_cal:
         if not df_all.empty:
             min_d = date.fromisoformat(df_all["Fecha"].min())
@@ -283,7 +289,54 @@ if role == "Coordinación":
                 state_key_to_clear="active_incident_res"
             )
 
-    # --- TAB 3: ESCENARIOS PRECARGADOS (run_scenarios) Y NUEVAS INCIDENCIAS ---
+    # --- TAB 3: CONTROL DE ASISTENCIA / NO-SHOWS ---
+    with tab_noshow:
+        st.subheader("✅ Registro de Citas Completadas y Gestión de Ausencias (No-Show)")
+        st.caption(
+            "Las citas cuya fecha/hora ya ha pasado respecto al reloj simulado pasan automáticamente a COMPLETED. "
+            "Si un participante no asistió, márcalo aquí: el motor reprogramará la prueba y desplazará también las "
+            "visitas posteriores dependientes (incluso si ya estaban CONFIRMED, como una consulta médica tras un escáner)."
+        )
+
+        df_comp = df_all[df_all["Estado"] == "COMPLETED"] if not df_all.empty else pd.DataFrame()
+        if df_comp.empty:
+            st.info("Aún no hay citas en estado COMPLETED. Usa los botones '⏩ +2 días' o '⏩ +7 días' en la barra lateral para avanzar el reloj simulado.")
+        else:
+            for _, row in df_comp.iterrows():
+                ap_id = row["ID"]
+                with st.container(border=True):
+                    c_info, c_btn = st.columns([3.2, 1.3])
+                    c_info.markdown(f"**`{ap_id}` · {row['Participante']}** — {row['Actividad']} (Visita {row['Visita']})")
+                    c_info.caption(f"Fecha prevista: {row['Fecha']} ({row['Inicio']}-{row['Fin']}) · Recursos: {row['Recursos']}")
+
+                    if c_btn.button("❌ No asistió (Reprogramar)", key=f"noshow_{ap_id}", type="primary"):
+                        # Preparamos una copia donde esta cita vuelve a ser reprogramable a partir de w.now
+                        w_noshow = w.copy()
+                        ap_target = w_noshow.appts[ap_id]
+                        ap_target.status = "PROPOSED"
+                        # También ponemos en PROPOSED las citas futuras dependientes del participante para que el solver
+                        # pueda moverlas si la precedencia/informe lo exige (ej. consulta tras RM/PET)
+                        for other_ap in w_noshow.active(ap_target.pid):
+                            if other_ap.id != ap_id and other_ap.start >= ap_target.start and other_ap.status == "CONFIRMED":
+                                other_ap.status = "PROPOSED"
+
+                        sc_noshow = {
+                            "scenario_id": f"NOSHOW_{ap_id}",
+                            "type": "CANCEL_APPOINTMENT",
+                            "target_id": ap_target.pid,
+                            "reference": ap_id,
+                            "trigger_at": f"{fmt_date(w.now)}T{fmt_hm(w.now)}",
+                            "accio": f"Incomparecencia (No-Show) de {ap_target.pid} en {ap_id} ({row['Actividad']}). Recálculo de prueba y citas dependientes."
+                        }
+                        st.session_state.noshow_incident_res = run_scenario(w_noshow, sc_noshow)
+                        log_event("Coordinación", "Coord. Principal", "No-Show Reportado",
+                                  f"{ap_target.pid} no asistió a {ap_id} ({row['Fecha']}). Calculando alternativas.")
+
+        if "noshow_incident_res" in st.session_state:
+            st.divider()
+            render_incident_result(st.session_state.noshow_incident_res, state_key_to_clear="noshow_incident_res")
+
+    # --- TAB 4: ESCENARIOS PRECARGADOS Y NUEVAS INCIDENCIAS ---
     with tab_sim:
         col_sc1, col_sc2 = st.columns(2)
 
@@ -343,7 +396,7 @@ if role == "Coordinación":
             st.divider()
             render_incident_result(st.session_state.sim_panel_res, state_key_to_clear="sim_panel_res")
 
-    # --- TAB 4: AUDITORÍA ---
+    # --- TAB 5: AUDITORÍA ---
     with tab_log:
         if svc.audit_log:
             st.dataframe(pd.DataFrame(svc.audit_log), use_container_width=True)
@@ -469,10 +522,55 @@ elif role == "Participante":
                     c1.markdown(f"**{row['Fecha']} · {row['Inicio']} - {row['Fin']}**")
                     c1.write(f"Prueba: {row['Actividad']} (Visita {row['Visita']})")
 
-                    if has_pending_req:
-                        c1.warning("⏳ **Solicitud de cambio enviada a Coordinación** (Confirmación bloqueada hasta resolución)")
-                    else:
-                        c1.caption(f"Estado actual: **{row['Estado']}**")
+    # --- TAB 1: CITAS Y FAQ ---
+    with tab_pac_citas:
+        pending_appt_ids = {
+            r["appt_id"] for r in st.session_state.requests
+            if r.get("pid") == selected_pid and r["status"] == "PENDIENTE"
+        }
+
+        col_citas, col_faq = st.columns([1.7, 1])
+        with col_citas:
+            st.subheader("Mis Próximas Citas")
+            if df_pac.empty:
+                st.info("No tienes citas programadas.")
+            else:
+                for _, row in df_pac.iterrows():
+                    ap_id = row["ID"]
+                    ap_obj = row["raw"]
+                    has_pending_req = ap_id in pending_appt_ids
+                    minutes_until = ap_obj.start - w.now
+                    within_2_days = 0 <= minutes_until <= 2 * DAY
+
+                    with st.container(border=True):
+                        c1, c2 = st.columns([2.2, 1.8])
+                        c1.markdown(f"**{row['Fecha']} · {row['Inicio']} - {row['Fin']}**")
+                        c1.write(f"Prueba: {row['Actividad']} (Visita {row['Visita']})")
+
+                        if has_pending_req:
+                            c1.warning("⏳ **Solicitud de cambio enviada a Coordinación** (Confirmación bloqueada hasta resolución)")
+                        else:
+                            c1.caption(f"Estado actual: **{row['Estado']}**")
+
+                        if not has_pending_req and row["Estado"] == "PROPOSED":
+                            if within_2_days:
+                                if c2.button("✅ Confirmar Asistencia", key=f"conf_{ap_id}", type="primary"):
+                                    ap_obj.status = "CONFIRMED"
+                                    log_event("Participante", selected_pid, "Cita Confirmada", f"Cita {ap_id}")
+                                    st.rerun()
+                            else:
+                                days_left = max(1, minutes_until // DAY)
+                                c2.info(f"🔒 Confirmación disponible 2 días antes de la cita (faltan ~{days_left} días)")
+
+                        if not has_pending_req and row["Estado"] != "COMPLETED":
+                            with c2.expander("🔄 Solicitar Cambio"):
+                                st.warning(
+                                    "⚠️ **Aviso importante:** Cambiar la fecha de esta cita puede obligar a "
+                                    "reprogramar tus próximas sesiones del estudio para respetar los tiempos médicos."
+                                )
+                                cur_date = date.fromisoformat(row["Fecha"])
+                                min_d_pac = date.fromisoformat(fmt_date(w.now))
+                                franjas = ["Mañana (08:00 - 11:00)", "Mediodía (11:00 - 14:00)", "Todo el día (08:00 - 14:00)"]
 
                     if not has_pending_req and row["Estado"] == "PROPOSED":
                         if c2.button("✅ Confirmar Asistencia", key=f"conf_{ap_id}"):
