@@ -1132,35 +1132,101 @@ elif role == "Profesional":
             st.markdown(f"#### Plantilla dinámica de recogida clínica — visita {sel_visit_id}")
             with st.container(border=True):
                 tpl_by_srv = tpl_data["templates_by_service"]
-                if not tpl_by_srv:
-                    st.info(f"No hay actividades configuradas en `capture` de `protocol.yaml` para la visita {sel_visit_id}.")
-                else:
-                    # Priorizar el servicio del profesional activo si existe en la visita
-                    srv_keys = list(tpl_by_srv.keys())
-                    default_srv_idx = srv_keys.index(prof_service) if prof_service in srv_keys else 0
-                    sel_tpl_srv = st.selectbox("Servicio / plantilla de especialidad:", srv_keys, index=default_srv_idx, key=f"tpl_srv_{sel_p}_{sel_visit_id}")
+                my_activities = tpl_by_srv.get(prof_service, [])
 
-                    for act_tpl in tpl_by_srv[sel_tpl_srv]:
+                if not my_activities:
+                    st.info(
+                        f"Tu especialidad (**{prof_service}**) no tiene pruebas asignadas en la visita **{sel_visit_id}**."
+                    )
+                else:
+                    # Reglas de normalización para detectar y fusionar campos redundantes entre actividades
+                    def _canonical_field(raw_name: str) -> tuple[str, str]:
+                        low = raw_name.strip().lower()
+                        if "observaci" in low:
+                            return "observacions", "Observaciones"
+                        if "resultat" in low:
+                            return "resultats", "Resultados / Resultados revisados"
+                        if "elegibilitat" in low or "autoritzaci" in low:
+                            return "elegibilitat", "Elegibilidad / Autorización"
+                        if "situaci" in low:
+                            return "situacio_clinica", "Situación clínica"
+                        if "advers" in low or "ae" in low:
+                            return "revisio_ae", "Revisión de eventos adversos (AE) activos"
+                        if "medicaci" in low:
+                            return "medicacio", "Medicación concomitante"
+                        if "constant" in low:
+                            return "constants", "Constantes vitales"
+                        if "extracci" in low:
+                            return "extraccio", "Extracción / Analítica"
+                        if "administraci" in low:
+                            return "administracio", "Administración"
+                        if "puntuaci" in low:
+                            return "puntuacions", "Puntuaciones neuropsicológicas"
+                        clean_lbl = raw_name.strip().capitalize()
+                        return low, clean_lbl
+
+
+                    # Construir lista única de campos deduplicados y mapear qué actividades usan cada uno
+                    unique_fields: list[tuple[str, str]] = []
+                    seen_keys: set[str] = set()
+                    field_targets: dict[str, list[tuple[str, str]]] = {}
+
+                    for act_tpl in my_activities:
                         act_id = act_tpl["activity_id"]
-                        st.markdown(f"**Actividad {act_id}: {act_tpl['activity_name']}** ({act_tpl['appt_id']}) &nbsp; {status_pill(act_tpl['status'])}", unsafe_allow_html=True)
-                        captured_vals = {}
-                        f_cols = st.columns(max(1, min(3, len(act_tpl["fields"]))))
-                        for f_idx, field_name in enumerate(act_tpl["fields"]):
-                            captured_vals[field_name] = f_cols[f_idx % len(f_cols)].text_input(
-                                f"{field_name}:",
-                                key=f"cap_{sel_p}_{sel_visit_id}_{act_id}_{field_name}"
+                        for raw_f in act_tpl.get("fields", []):
+                            c_key, c_label = _canonical_field(raw_f)
+                            if c_key not in seen_keys:
+                                seen_keys.add(c_key)
+                                unique_fields.append((c_key, c_label))
+                            field_targets.setdefault(c_key, []).append((act_id, raw_f))
+
+                    with st.form(key=f"unified_form_{selected_res_id}_{sel_p}_{sel_visit_id}"):
+                        unified_inputs: dict[str, str] = {}
+                        cols_fields = st.columns(3)
+                        for idx_f, (c_key, c_label) in enumerate(unique_fields):
+                            unified_inputs[c_key] = cols_fields[idx_f % 3].text_input(
+                                f"{c_label}:",
+                                key=f"uf_{selected_res_id}_{sel_p}_{sel_visit_id}_{c_key}",
                             )
+
                         new_ae_txt = st.text_input(
-                            "Registrar nuevo evento adverso (AE activo que se arrastrará a la siguiente visita, opcional):",
-                            key=f"new_ae_{sel_p}_{sel_visit_id}_{act_id}",
-                            placeholder="Dejar vacío si no hay nuevos eventos adversos"
+                            "Registrar nuevo Evento Adverso (AE activo que se arrastrará a la siguiente visita, opcional):",
+                            key=f"new_ae_{selected_res_id}_{sel_p}_{sel_visit_id}",
+                            placeholder="Dejar vacío si no hay nuevos eventos adversos en esta consulta",
                         )
-                        if st.button(f"Validar y guardar plantilla ({act_id})", type="primary", key=f"btn_cap_{sel_p}_{sel_visit_id}_{act_id}"):
+
+                        submitted = st.form_submit_button(
+                            f"Validar y Guardar Registro Completo ({prof_service})",
+                            type="primary",
+                            use_container_width=True,
+                        )
+
+                    if submitted:
+                        # Reconstruir los diccionarios por actividad a partir de los campos unificados
+                        captured_by_act: dict[str, dict[str, str]] = {
+                            act_tpl["activity_id"]: {} for act_tpl in my_activities
+                        }
+                        for c_key, val in unified_inputs.items():
+                            for act_id, orig_field_name in field_targets.get(c_key, []):
+                                captured_by_act[act_id][orig_field_name] = val
+
+                        saved_ids = []
+                        for idx_s, (act_id, vals) in enumerate(captured_by_act.items()):
+                            ae_desc = new_ae_txt if idx_s == 0 else ""
                             saved = svc.submit_structured_visit_capture(
-                                selected_res_id, sel_p, sel_visit_id, act_id, captured_vals, new_ae_description=new_ae_txt
+                                selected_res_id,
+                                sel_p,
+                                sel_visit_id,
+                                act_id,
+                                vals,
+                                new_ae_description=ae_desc,
                             )
-                            st.success(f"Registro {saved['record_id']} guardado en el historial clínico y persistido.")
-                            st.rerun()
+                            saved_ids.append(saved["record_id"])
+
+                        st.success(
+                            f"Registro clínico de **{prof_service}** validado y guardado ({', '.join(saved_ids)})."
+                        )
+                        st.rerun()
 
     # --- PESTAÑA 3: AVISOS Y SOLICITUDES ---
     with tab_prof_inbox:
