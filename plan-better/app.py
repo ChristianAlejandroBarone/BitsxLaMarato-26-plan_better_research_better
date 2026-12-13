@@ -744,18 +744,23 @@ def render_incident_result(res, source_request_id: str = None, state_key_to_clea
                 st.rerun()
         return
 
+    viable_count = sum(1 for a in res.alternatives if a.feasible)
     prio_options = {
         "Minimizar días presenciales (agrupar visitas)": "min_days",
         "Minimizar retraso (primera fecha libre)": "earliest",
         "Cero / mínimo impacto en otros pacientes": "least_disruption",
     }
-    prio_label = st.radio(
-        "Criterio de prioridad para recomendar alternativa:",
-        list(prio_options.keys()),
-        horizontal=True,
-        key=f"prio_{state_key_to_clear}_{res.scenario['scenario_id']}"
-    )
-    ranked_items = svc.rank_alternatives_by_priority(res, priority=prio_options[prio_label])
+    if viable_count > 1:
+        prio_label = st.selectbox(
+            "Ordenar y recomendar alternativa según prioridad clínica:",
+            list(prio_options.keys()),
+            key=f"prio_{state_key_to_clear}_{res.scenario['scenario_id']}"
+        )
+        selected_prio = prio_options[prio_label]
+    else:
+        selected_prio = "min_days"
+
+    ranked_items = svc.rank_alternatives_by_priority(res, priority=selected_prio)
 
     # Fila 1: Tarjetas de opciones
     cols = st.columns(len(ranked_items))
