@@ -36,8 +36,10 @@ class PlanBetterService:
         self.world, self.requests, self.audit_log, self.patient_notices = load_or_init_state(self.root)
         self.sync_completed_appointments(persist_changes=False)
 
-    def reset_demo(self) -> None:
-        self.world, self.requests, self.audit_log, self.patient_notices = reset_to_baseline(self.root)
+    def reset_demo(self, only_neuro_ruta: bool = True) -> None:
+        self.world, self.requests, self.audit_log, self.patient_notices = reset_to_baseline(
+            self.root, only_neuro_ruta=only_neuro_ruta
+        )
         self.user_notifs = []
         self.sync_completed_appointments(persist_changes=True)
 
@@ -446,9 +448,12 @@ class PlanBetterService:
             if missing_optional:
                 fixed = {
                     (a.visit, a.act): a
-                    for a in self.world.active(pid)
-                    if a.status in ("COMPLETED", "CONFIRMED", "PROPOSED")
+                    for a in w_pref.active(pid)
+                    if a.status == "COMPLETED" or (a.status == "CONFIRMED" and a.start < effective_not_before)
                 }
+                for a in list(w_pref.active(pid)):
+                    if a.status == "PROPOSED" or (a.status == "CONFIRMED" and a.start >= effective_not_before):
+                        w_pref.remove(a.id)
                 res_plan = plan_participant_cpsat(
                     self.world,
                     pid,

@@ -675,18 +675,29 @@ elif role == "Participante":
 
 st.sidebar.divider()
 st.sidebar.caption("Persistencia SQLite activa")
-if st.sidebar.button("Resetear demo a estado inicial", use_container_width=True):
-    svc.reset_demo()
+st.sidebar.divider()
+st.sidebar.caption("Persistencia SQLite activa · Reiniciar Demo:")
+
+def _clear_ui_state_and_rerun():
     for k in (
-            "active_incident_res",
-            "active_req_id",
-            "sim_panel_res",
-            "noshow_incident_res",
-            "noshow_selected_appt",
-            "last_applied_msg",
+        "active_incident_res",
+        "active_req_id",
+        "sim_panel_res",
+        "noshow_incident_res",
+        "noshow_selected_appt",
+        "last_applied_msg",
+        "ui_notifs",
     ):
         st.session_state.pop(k, None)
     st.rerun()
+
+if st.sidebar.button("Resetear (Solo NEURO-RUTA-02)", type="primary", use_container_width=True):
+    svc.reset_demo(only_neuro_ruta=True)
+    _clear_ui_state_and_rerun()
+
+if st.sidebar.button("Resetear (Los 3 Estudios)", use_container_width=True):
+    svc.reset_demo(only_neuro_ruta=False)
+    _clear_ui_state_and_rerun()
 
 
 def render_incident_result(res, source_request_id: str = None, state_key_to_clear: str = "active_incident_res"):
