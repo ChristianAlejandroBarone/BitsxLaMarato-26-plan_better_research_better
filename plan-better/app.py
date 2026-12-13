@@ -45,10 +45,30 @@ html, body, .stApp, [class*="css"] {
   max-width: 1440px;
 }
 
-footer, #MainMenu, [data-testid="stDecoration"], [data-testid="stToolbar"] {
+footer, #MainMenu, [data-testid="stDecoration"], [data-testid="stToolbarActions"],
+[data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stStatusWidget"] {
   display: none !important;
 }
 
+/* Botón para reabrir la barra lateral: siempre visible */
+[data-testid="stExpandSidebarButton"], [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"] {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  z-index: 999990;
+}
+[data-testid="stExpandSidebarButton"] button, [data-testid="collapsedControl"] button,
+[data-testid="stSidebarCollapsedControl"] button, [data-testid="stSidebarCollapseButton"] button {
+  background: #FFFFFF !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 8px;
+  color: var(--ink) !important;
+}
+[data-testid="stExpandSidebarButton"] svg, [data-testid="collapsedControl"] svg,
+[data-testid="stSidebarCollapsedControl"] svg, [data-testid="stSidebarCollapseButton"] svg {
+  fill: var(--ink) !important;
+  color: var(--ink) !important;
+}
 header[data-testid="stHeader"] {
   background: transparent;
 }
