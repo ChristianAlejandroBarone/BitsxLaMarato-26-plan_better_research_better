@@ -13,7 +13,7 @@ if ROOT not in sys.path:
 from planbetter.workflow import PlanBetterService
 from planbetter.timeutil import DAY, fmt_date, fmt_hm, hm2m, iso_wd
 
-st.set_page_config(page_title="Plan Better · IR Sant Pau", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="MediPlan · IR Sant Pau", layout="wide", initial_sidebar_state="expanded")
 
 DAYS_ES = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo"}
 DAYS_CA_REV = {1: "dilluns", 2: "dimarts", 3: "dimecres", 4: "dijous", 5: "divendres", 6: "dissabte", 7: "diumenge"}
@@ -606,7 +606,7 @@ st.sidebar.markdown(
         </svg>
       </div>
       <div>
-        <div class="t">IR Sant Pau · Plan Better</div>
+        <div class="t">MediPlan · IR Sant Pau</div>
         <div class="s">Institut de Recerca · Unitat de Memòria</div>
       </div>
     </div>
