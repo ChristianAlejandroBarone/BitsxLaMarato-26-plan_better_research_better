@@ -213,9 +213,27 @@ def save_state(
         conn.commit()
 
 
-def reset_to_baseline(root: str) -> Tuple[World, List[dict], List[dict], Dict[str, str]]:
-    """Recarga los CSV/YAML originales, ejecuta la planificación base y sobreescribe SQLite."""
+def reset_to_baseline(
+    root: str, only_neuro_ruta: bool = True
+) -> Tuple[World, List[dict], List[dict], Dict[str, str]]:
+    """Recarga los CSV/YAML originales. Si only_neuro_ruta=True, deja solo NEURO-RUTA-02 (0 violaciones)."""
     w_raw = load_world(root)
+
+    if only_neuro_ruta:
+        kept_pids = {
+            pid for pid, p_obj in w_raw.participants.items() if p_obj.study == "NEURO-RUTA-02"
+        }
+        for pid in list(w_raw.participants.keys()):
+            if pid not in kept_pids:
+                w_raw.participants.pop(pid, None)
+                w_raw.avail.pop(pid, None)
+                for ap_id in [a.id for a in w_raw.appts.values() if a.pid == pid]:
+                    w_raw.remove(ap_id)
+        w_raw.clinical = [r for r in w_raw.clinical if r.get("participant_id") in kept_pids]
+        mode_desc = f"Solo NEURO-RUTA-02 ({len(kept_pids)} participantes)"
+    else:
+        mode_desc = f"Todos los estudios ({len(w_raw.participants)} participantes)"
+
     plan_all(w_raw, strategy="compact", d0_order="pref")
     w = prepare_base(w_raw)
 
@@ -226,7 +244,7 @@ def reset_to_baseline(root: str) -> Tuple[World, List[dict], List[dict], Dict[st
             "Rol": "Sistema",
             "Usuario": "SQLite Storage",
             "Acción": "Inicialización / Reset Baseline",
-            "Detalle": "Planificación base cargada desde CSV/YAML y guardada en disco.",
+            "Detalle": f"Planificación base cargada ({mode_desc}) y guardada en disco.",
         }
     ]
     patient_notices: Dict[str, str] = {}
