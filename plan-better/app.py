@@ -74,46 +74,59 @@ header[data-testid="stHeader"] {
   background: transparent;
 }
 
-/* Cabecera principal verde IR Sant Pau */
-.pb-header {
+/* Cabecera principal verde IR Sant Pau (unificada con o sin campana) */
+.pb-header,
+[class*="st-key-pb-hdr-bar"] {
   background: linear-gradient(100deg, var(--sp-green-deep) 0%, var(--sp-green-mid) 100%) !important;
-  border-radius: 12px;
-  padding: 20px 26px;
-  margin: 0 0 18px 0;
+  border-radius: 12px !important;
+  padding: 18px 26px !important;
+  margin: 0 0 18px 0 !important;
+  border: none !important;
+  box-shadow: 0 2px 8px rgba(0, 71, 56, 0.14) !important;
+}
+.pb-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 20px;
 }
-.pb-header .pb-title, .pb-header .pb-meta b {
+.pb-header .pb-title, .pb-header .pb-meta b,
+[class*="st-key-pb-hdr-bar"] .pb-title, [class*="st-key-pb-hdr-bar"] .pb-meta b {
   color: #FFFFFF !important;
 }
-.pb-header .pb-title {
+.pb-header .pb-title,
+[class*="st-key-pb-hdr-bar"] .pb-title {
   font-size: 1.48rem;
   font-weight: 700;
   line-height: 1.2;
 }
-.pb-header .pb-sub, .pb-header .pb-meta {
+.pb-header .pb-sub, .pb-header .pb-meta,
+[class*="st-key-pb-hdr-bar"] .pb-sub, [class*="st-key-pb-hdr-bar"] .pb-meta {
   color: #E2F3EE !important;
   font-size: .9rem;
   margin-top: 4px;
 }
-.pb-header .pb-meta {
+.pb-header .pb-meta,
+[class*="st-key-pb-hdr-bar"] .pb-meta {
   text-align: right;
   font-size: .78rem;
   line-height: 1.5;
   white-space: nowrap;
 }
 
-/* Botón campana blanco integrado en la cabecera verde */
+/* Botón campana blanco integrado dentro de la barra verde */
+[class*="st-key-pb-hdr-bell"] {
+  display: flex;
+  justify-content: flex-end;
+}
 [class*="st-key-pb-hdr-bell"] [data-testid="stPopover"] > button {
   background-color: #FFFFFF !important;
   color: var(--sp-green-deep) !important;
-  border: 1px solid #D5EBE4 !important;
+  border: 1px solid rgba(255, 255, 255, 0.9) !important;
   border-radius: 10px !important;
   font-weight: 700 !important;
-  padding: 0.45rem 0.9rem !important;
-  box-shadow: 0 2px 6px rgba(0, 45, 35, 0.18) !important;
+  padding: 0.48rem 0.95rem !important;
+  box-shadow: 0 2px 6px rgba(0, 35, 27, 0.22) !important;
   white-space: nowrap !important;
 }
 [class*="st-key-pb-hdr-bell"] [data-testid="stPopover"] > button * {
@@ -214,9 +227,19 @@ header[data-testid="stHeader"] {
   color: #4D665F !important;
 }
 
-/* Tags seleccionados en multiselect */
-.stApp [data-baseweb="tag"] {
+/* Tags seleccionados en multiselect y su degradado de desbordamiento */
+.stApp [data-baseweb="tag"],
+span[data-baseweb="tag"] {
   background-color: var(--sp-green) !important;
+  border-color: var(--sp-green-deep) !important;
+}
+.stApp [data-baseweb="tag"]::after,
+span[data-baseweb="tag"]::after {
+  background: linear-gradient(90deg, rgba(0, 107, 84, 0) 0%, var(--sp-green) 100%) !important;
+}
+.stApp [data-baseweb="tag"]:hover,
+span[data-baseweb="tag"]:hover {
+  background-color: var(--sp-green-deep) !important;
 }
 .stApp [data-baseweb="tag"] span,
 .stApp [data-baseweb="tag"] span span {
@@ -424,31 +447,28 @@ def render_bell_popover(key: str, badge_count: int, items: list[dict], empty_msg
 
 
 def page_header(title: str, subtitle: str = "", bell_cfg: dict = None):
-    """Cabecera corporativa verde con opción de botón campana blanco a la izquierda de fecha simulada."""
+    """Cabecera corporativa verde unificada con botón campana blanco integrado a la izquierda de fecha simulada."""
     if bell_cfg is not None:
-        col_title, col_bell, col_meta = st.columns([5.2, 1.35, 1.45], vertical_alignment="center")
-        with col_title:
-            st.markdown(
-                f'<div class="pb-header" style="margin-bottom:0;">'
-                f'<div><div class="pb-title">{clean_text(title)}</div>'
-                f'<div class="pb-sub">{clean_text(subtitle)}</div></div>'
-                f'<div class="pb-meta">Fecha simulada<br><b>{fmt_date(w.now)} {fmt_hm(w.now)}</b></div></div>',
-                unsafe_allow_html=True,
-            )
-        with col_bell:
-            render_bell_popover(
-                key=bell_cfg["key"],
-                badge_count=bell_cfg["count"],
-                items=bell_cfg["items"],
-                empty_msg=bell_cfg.get("empty_msg", "Sin avisos recientes."),
-            )
-        with col_meta:
-            st.markdown(
-                f'<div class="pb-clock" style="margin-bottom:0; text-align:right;">'
-                f'<span>Reloj del sistema</span><b>{fmt_date(w.now)} · {fmt_hm(w.now)}</b></div>',
-                unsafe_allow_html=True,
-            )
-        st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
+        with st.container(key=f"pb-hdr-bar-{bell_cfg['key']}"):
+            col_title, col_bell, col_meta = st.columns([5.2, 1.35, 1.35], vertical_alignment="center")
+            with col_title:
+                st.markdown(
+                    f'<div><div class="pb-title">{clean_text(title)}</div>'
+                    f'<div class="pb-sub">{clean_text(subtitle)}</div></div>',
+                    unsafe_allow_html=True,
+                )
+            with col_bell:
+                render_bell_popover(
+                    key=bell_cfg["key"],
+                    badge_count=bell_cfg["count"],
+                    items=bell_cfg["items"],
+                    empty_msg=bell_cfg.get("empty_msg", "Sin avisos recientes."),
+                )
+            with col_meta:
+                st.markdown(
+                    f'<div class="pb-meta">Fecha simulada<br><b>{fmt_date(w.now)} {fmt_hm(w.now)}</b></div>',
+                    unsafe_allow_html=True,
+                )
     else:
         st.markdown(
             f'<div class="pb-header"><div><div class="pb-title">{clean_text(title)}</div>'
